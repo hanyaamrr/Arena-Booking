@@ -1,0 +1,48 @@
+{
+  "project_info": {
+    "project_number": "84091981702",
+    "project_id": "arena-booking-8872f",
+    "storage_bucket": "arena-booking-8872f.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:84091981702:android:6bfc44e4d407d4c988a607",
+        "android_client_info": {
+          "package_name": "com.example.customer_app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDloFIQMoIwe765j7vFo5JtaPmvhZ8nhBE"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:84091981702:android:238ad0b0d18207dc88a607",
+        "android_client_info": {
+          "package_name": "com.example.vendor_app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDloFIQMoIwe765j7vFo5JtaPmvhZ8nhBE"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
