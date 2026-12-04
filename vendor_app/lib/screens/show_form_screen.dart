@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:image_picker/image_picker.dart';
@@ -11,8 +13,13 @@ import '../widgets/time_slots_editor.dart';
 /// Screen for creating a new show or editing an existing one.
 class ShowFormScreen extends StatefulWidget {
   final ShowModel? existingShow;
+  final List<TimeSlotModel> initialSlots;
 
-  const ShowFormScreen({super.key, this.existingShow});
+  const ShowFormScreen({
+    super.key,
+    this.existingShow,
+    this.initialSlots = const [],
+  });
 
   @override
   State<ShowFormScreen> createState() => _ShowFormScreenState();
@@ -25,7 +32,9 @@ class _ShowFormScreenState extends State<ShowFormScreen> {
 
   late DateTime _selectedDate;
   late List<TimeSlotModel> _timeSlots;
+  bool _isLoadingSlots = false;
   XFile? _pickedImage;
+  String? _base64Image;
 
   bool get _isEditing => widget.existingShow != null;
 
@@ -37,7 +46,31 @@ class _ShowFormScreenState extends State<ShowFormScreen> {
     _descriptionController =
         TextEditingController(text: existing?.description ?? '');
     _selectedDate = existing?.showDate ?? DateTime.now();
-    _timeSlots = List<TimeSlotModel>.from(existing?.timeSlots ?? const []);
+    _timeSlots = List<TimeSlotModel>.from(
+      widget.initialSlots.isNotEmpty
+          ? widget.initialSlots
+          : (existing?.timeSlots ?? const []),
+    );
+    if (_isEditing && _timeSlots.isEmpty) {
+      _loadExistingSlots();
+    }
+  }
+
+  Future<void> _loadExistingSlots() async {
+    setState(() => _isLoadingSlots = true);
+    try {
+      final slots = await context
+          .read<ShowsCubit>()
+          .fetchShowTimeSlots(widget.existingShow!.id);
+      if (!mounted) return;
+      setState(() {
+        _timeSlots = slots;
+        _isLoadingSlots = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _isLoadingSlots = false);
+    }
   }
 
   @override
@@ -45,6 +78,15 @@ class _ShowFormScreenState extends State<ShowFormScreen> {
     _titleController.dispose();
     _descriptionController.dispose();
     super.dispose();
+  }
+
+  Future<void> _onImagePicked(XFile image) async {
+    final bytes = await image.readAsBytes();
+    if (!mounted) return;
+    setState(() {
+      _pickedImage = image;
+      _base64Image = base64Encode(bytes);
+    });
   }
 
   Future<void> _pickDate() async {
@@ -77,7 +119,7 @@ class _ShowFormScreenState extends State<ShowFormScreen> {
 
     if (!_formKey.currentState!.validate()) return;
 
-    if (!_isEditing && _pickedImage == null) {
+    if (!_isEditing && (_pickedImage == null || _base64Image == null)) {
       _showSnackBar('Please select or capture a show poster image.');
       return;
     }
@@ -97,14 +139,14 @@ class _ShowFormScreenState extends State<ShowFormScreen> {
         description: _descriptionController.text,
         showDate: _selectedDate,
         timeSlots: _timeSlots,
-        newImageFile: _pickedImage,
+        newImageBase64: _base64Image,
       );
     } else {
       success = await cubit.addShow(
         title: _titleController.text,
         description: _descriptionController.text,
         showDate: _selectedDate,
-        imageFile: _pickedImage!,
+        imageBase64: _base64Image!,
         timeSlots: _timeSlots,
       );
     }
@@ -139,13 +181,9 @@ class _ShowFormScreenState extends State<ShowFormScreen> {
               padding: const EdgeInsets.all(16),
               children: [
                 ShowImagePicker(
-                  initialImageUrl: widget.existingShow?.imageUrl,
+                  initialImageBase64: widget.existingShow?.imageBase64,
                   enabled: !isSubmitting,
-                  onImagePicked: (image) {
-                    setState(() {
-                      _pickedImage = image;
-                    });
-                  },
+                  onImagePicked: _onImagePicked,
                 ),
                 const SizedBox(height: 16),
                 TextFormField(
@@ -204,15 +242,21 @@ class _ShowFormScreenState extends State<ShowFormScreen> {
                   ),
                 ),
                 const SizedBox(height: 16),
-                TimeSlotsEditor(
-                  slots: _timeSlots,
-                  enabled: !isSubmitting,
-                  onChanged: (updated) {
-                    setState(() {
-                      _timeSlots = updated;
-                    });
-                  },
-                ),
+                if (_isLoadingSlots)
+                  const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 12),
+                    child: LinearProgressIndicator(),
+                  )
+                else
+                  TimeSlotsEditor(
+                    slots: _timeSlots,
+                    enabled: !isSubmitting,
+                    onChanged: (updated) {
+                      setState(() {
+                        _timeSlots = updated;
+                      });
+                    },
+                  ),
                 const SizedBox(height: 24),
                 FilledButton(
                   onPressed: isSubmitting ? null : _submit,

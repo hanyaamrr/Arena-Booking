@@ -75,7 +75,7 @@ class TimeSlotsEditor extends StatelessWidget {
 
     final newSlot = TimeSlotModel(
       id: DateTime.now().microsecondsSinceEpoch.toString(),
-      label: label,
+      time: label,
     );
     onChanged([...slots, newSlot]);
   }
@@ -129,7 +129,7 @@ class TimeSlotsEditor extends StatelessWidget {
                 child: ListTile(
                   dense: true,
                   leading: const Icon(Icons.schedule),
-                  title: Text(slot.label),
+                  title: Text(slot.time),
                   subtitle: slot.bookedSeats.isNotEmpty
                       ? Text('${slot.bookedSeats.length} booked')
                       : null,

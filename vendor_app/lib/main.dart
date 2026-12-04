@@ -3,13 +3,16 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'cubits/shows/shows_cubit.dart';
+import 'firebase_options.dart';
 import 'screens/vendor_home_screen.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   var firebaseReady = false;
   try {
-    await Firebase.initializeApp();
+    await Firebase.initializeApp(
+      options: DefaultFirebaseOptions.currentPlatform,
+    );
     firebaseReady = true;
   } catch (e) {
     debugPrint('Firebase initialization failed: $e');
@@ -24,12 +27,37 @@ class VendorApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    const primaryColor = Color(0xFFFF4B33);
+    const backgroundColor = Color(0xFF263037);
+    const surfaceColor = Color(0xFF2E3A42);
+
     final materialApp = MaterialApp(
       title: 'Arena Vendor App',
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(seedColor: Colors.indigo),
         useMaterial3: true,
+        brightness: Brightness.dark,
+        scaffoldBackgroundColor: backgroundColor,
+        colorScheme: const ColorScheme.dark(
+          primary: primaryColor,
+          onPrimary: Colors.white,
+          secondary: primaryColor,
+          onSecondary: Colors.white,
+          surface: surfaceColor,
+          onSurface: Color(0xFFF3F5F7),
+          surfaceContainerHighest: Color(0xFF384650),
+          onSurfaceVariant: Color(0xFFB5C0C8),
+          outline: Color(0xFF4A5A66),
+          error: Color(0xFFFF6B6B),
+        ),
+        appBarTheme: const AppBarTheme(
+          backgroundColor: Color(0xFF1F282E),
+          foregroundColor: Color(0xFFF3F5F7),
+          elevation: 0,
+        ),
+        cardTheme: const CardThemeData(
+          color: surfaceColor,
+        ),
       ),
       home: firebaseReady
           ? const VendorHomeScreen()

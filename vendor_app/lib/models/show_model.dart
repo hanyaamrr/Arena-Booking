@@ -3,40 +3,53 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 /// Represents a single daily session time slot for a show.
 class TimeSlotModel {
   final String id;
-  final String label;
+  final String time;
+  final int totalSeats;
   final List<int> bookedSeats;
 
   const TimeSlotModel({
     required this.id,
-    required this.label,
+    required this.time,
+    this.totalSeats = ShowModel.defaultTotalSeats,
     this.bookedSeats = const [],
   });
 
-  factory TimeSlotModel.fromMap(Map<String, dynamic> map) {
+  factory TimeSlotModel.fromFirestore(
+    DocumentSnapshot<Map<String, dynamic>> doc,
+  ) {
+    final data = doc.data() ?? const <String, dynamic>{};
+    return TimeSlotModel.fromMap(doc.id, data);
+  }
+
+  factory TimeSlotModel.fromMap(String id, Map<String, dynamic> map) {
     final rawSeats = map['bookedSeats'] as List<dynamic>? ?? const [];
     return TimeSlotModel(
-      id: map['id'] as String? ?? '',
-      label: map['label'] as String? ?? '',
+      id: id,
+      time: map['time'] as String? ?? '',
+      totalSeats:
+          (map['totalSeats'] as num?)?.toInt() ?? ShowModel.defaultTotalSeats,
       bookedSeats: rawSeats.map((e) => (e as num).toInt()).toList(),
     );
   }
 
   Map<String, dynamic> toMap() {
     return {
-      'id': id,
-      'label': label,
+      'time': time,
+      'totalSeats': totalSeats,
       'bookedSeats': bookedSeats,
     };
   }
 
   TimeSlotModel copyWith({
     String? id,
-    String? label,
+    String? time,
+    int? totalSeats,
     List<int>? bookedSeats,
   }) {
     return TimeSlotModel(
       id: id ?? this.id,
-      label: label ?? this.label,
+      time: time ?? this.time,
+      totalSeats: totalSeats ?? this.totalSeats,
       bookedSeats: bookedSeats ?? this.bookedSeats,
     );
   }
@@ -50,10 +63,8 @@ class ShowModel {
   final String id;
   final String title;
   final String description;
-  final String imageUrl;
-  final String imagePath;
+  final String imageBase64;
   final DateTime showDate;
-  final int totalSeats;
   final List<TimeSlotModel> timeSlots;
   final DateTime? createdAt;
   final DateTime? updatedAt;
@@ -62,11 +73,9 @@ class ShowModel {
     required this.id,
     required this.title,
     required this.description,
-    required this.imageUrl,
-    required this.imagePath,
+    required this.imageBase64,
     required this.showDate,
-    this.totalSeats = defaultTotalSeats,
-    required this.timeSlots,
+    this.timeSlots = const [],
     this.createdAt,
     this.updatedAt,
   });
@@ -79,33 +88,24 @@ class ShowModel {
   }
 
   factory ShowModel.fromMap(String id, Map<String, dynamic> map) {
-    final rawSlots = map['timeSlots'] as List<dynamic>? ?? const [];
     return ShowModel(
       id: id,
       title: map['title'] as String? ?? '',
       description: map['description'] as String? ?? '',
-      imageUrl: map['imageUrl'] as String? ?? '',
-      imagePath: map['imagePath'] as String? ?? '',
+      imageBase64: map['imageBase64'] as String? ?? '',
       showDate: _parseDateTime(map['showDate']) ?? DateTime.now(),
-      totalSeats: (map['totalSeats'] as num?)?.toInt() ?? defaultTotalSeats,
-      timeSlots: rawSlots
-          .whereType<Map<String, dynamic>>()
-          .map(TimeSlotModel.fromMap)
-          .toList(),
       createdAt: _parseDateTime(map['createdAt']),
       updatedAt: _parseDateTime(map['updatedAt']),
     );
   }
 
+  /// Serializes only show-level metadata; timeSlots live in a subcollection.
   Map<String, dynamic> toMap() {
     return {
       'title': title,
       'description': description,
-      'imageUrl': imageUrl,
-      'imagePath': imagePath,
+      'imageBase64': imageBase64,
       'showDate': Timestamp.fromDate(showDate),
-      'totalSeats': totalSeats,
-      'timeSlots': timeSlots.map((slot) => slot.toMap()).toList(),
     };
   }
 
@@ -113,10 +113,8 @@ class ShowModel {
     String? id,
     String? title,
     String? description,
-    String? imageUrl,
-    String? imagePath,
+    String? imageBase64,
     DateTime? showDate,
-    int? totalSeats,
     List<TimeSlotModel>? timeSlots,
     DateTime? createdAt,
     DateTime? updatedAt,
@@ -125,10 +123,8 @@ class ShowModel {
       id: id ?? this.id,
       title: title ?? this.title,
       description: description ?? this.description,
-      imageUrl: imageUrl ?? this.imageUrl,
-      imagePath: imagePath ?? this.imagePath,
+      imageBase64: imageBase64 ?? this.imageBase64,
       showDate: showDate ?? this.showDate,
-      totalSeats: totalSeats ?? this.totalSeats,
       timeSlots: timeSlots ?? this.timeSlots,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,

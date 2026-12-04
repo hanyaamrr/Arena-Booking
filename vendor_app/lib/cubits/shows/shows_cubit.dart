@@ -1,24 +1,19 @@
 import 'dart:async';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:image_picker/image_picker.dart';
 
 import '../../models/show_model.dart';
 import 'shows_state.dart';
 
-/// Manages vendor shows CRUD and Firebase Storage poster uploads.
+/// Manages vendor shows CRUD and timeSlots subcollections.
 class ShowsCubit extends Cubit<ShowsState> {
   final FirebaseFirestore _firestore;
-  final FirebaseStorage _storage;
   StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? _showsSubscription;
 
   ShowsCubit({
     FirebaseFirestore? firestore,
-    FirebaseStorage? storage,
   })  : _firestore = firestore ?? FirebaseFirestore.instance,
-        _storage = storage ?? FirebaseStorage.instance,
         super(const ShowsState(isLoading: true)) {
     fetchShows();
   }
@@ -50,36 +45,55 @@ class ShowsCubit extends Cubit<ShowsState> {
     );
   }
 
-  /// Creates a new show in Firestore and uploads its poster image to Storage.
+  /// Fetches the timeSlots subcollection for a specific show (used in Edit mode).
+  Future<List<TimeSlotModel>> fetchShowTimeSlots(String showId) async {
+    final snap = await _firestore
+        .collection('shows')
+        .doc(showId)
+        .collection('timeSlots')
+        .get();
+    return snap.docs.map(TimeSlotModel.fromFirestore).toList();
+  }
+
+  /// Creates a new show and its timeSlots subcollection atomically in a WriteBatch.
   Future<bool> addShow({
     required String title,
     required String description,
     required DateTime showDate,
-    required XFile imageFile,
+    required String imageBase64,
     required List<TimeSlotModel> timeSlots,
   }) async {
     emit(state.copyWith(isSubmitting: true, clearError: true));
     try {
+      final batch = _firestore.batch();
       final docRef = _firestore.collection('shows').doc();
-      final uploaded = await _uploadShowImage(docRef.id, imageFile);
 
       final show = ShowModel(
         id: docRef.id,
         title: title.trim(),
         description: description.trim(),
-        imageUrl: uploaded.url,
-        imagePath: uploaded.path,
+        imageBase64: imageBase64,
         showDate: showDate,
-        totalSeats: ShowModel.defaultTotalSeats,
-        timeSlots: timeSlots,
       );
 
-      await docRef.set({
+      batch.set(docRef, {
         ...show.toMap(),
         'createdAt': FieldValue.serverTimestamp(),
         'updatedAt': FieldValue.serverTimestamp(),
       });
 
+      final slotsCol = docRef.collection('timeSlots');
+      for (final slot in timeSlots.take(ShowModel.maxTimeSlots)) {
+        final slotRef =
+            slot.id.isNotEmpty ? slotsCol.doc(slot.id) : slotsCol.doc();
+        batch.set(slotRef, {
+          'time': slot.time.trim(),
+          'totalSeats': ShowModel.defaultTotalSeats,
+          'bookedSeats': <int>[],
+        });
+      }
+
+      await batch.commit();
       emit(state.copyWith(isSubmitting: false));
       return true;
     } catch (e) {
@@ -91,40 +105,67 @@ class ShowsCubit extends Cubit<ShowsState> {
     }
   }
 
-  /// Updates an existing show in Firestore and optionally replaces its image.
+  /// Updates show metadata and syncs its timeSlots subcollection in a WriteBatch.
   Future<bool> updateShow({
     required ShowModel existingShow,
     required String title,
     required String description,
     required DateTime showDate,
     required List<TimeSlotModel> timeSlots,
-    XFile? newImageFile,
+    String? newImageBase64,
   }) async {
     emit(state.copyWith(isSubmitting: true, clearError: true));
     try {
-      String imageUrl = existingShow.imageUrl;
-      String imagePath = existingShow.imagePath;
+      final docRef = _firestore.collection('shows').doc(existingShow.id);
+      final slotsCol = docRef.collection('timeSlots');
+      final existingSlotsSnap = await slotsCol.get();
+      final existingById = {
+        for (final doc in existingSlotsSnap.docs)
+          doc.id: TimeSlotModel.fromFirestore(doc),
+      };
 
-      if (newImageFile != null) {
-        final uploaded = await _uploadShowImage(existingShow.id, newImageFile);
-        imageUrl = uploaded.url;
-        imagePath = uploaded.path;
-      }
-
-      final updated = existingShow.copyWith(
+      final batch = _firestore.batch();
+      final updatedShow = existingShow.copyWith(
         title: title.trim(),
         description: description.trim(),
-        imageUrl: imageUrl,
-        imagePath: imagePath,
+        imageBase64: newImageBase64 ?? existingShow.imageBase64,
         showDate: showDate,
-        timeSlots: timeSlots,
       );
 
-      await _firestore.collection('shows').doc(existingShow.id).update({
-        ...updated.toMap(),
+      batch.update(docRef, {
+        ...updatedShow.toMap(),
         'updatedAt': FieldValue.serverTimestamp(),
       });
 
+      final keptIds = <String>{};
+      for (final slot in timeSlots.take(ShowModel.maxTimeSlots)) {
+        final existingSlot = existingById[slot.id];
+        final slotRef =
+            slot.id.isNotEmpty ? slotsCol.doc(slot.id) : slotsCol.doc();
+        keptIds.add(slotRef.id);
+
+        if (existingSlot != null) {
+          batch.update(slotRef, {
+            'time': slot.time.trim(),
+            'totalSeats': ShowModel.defaultTotalSeats,
+            'bookedSeats': existingSlot.bookedSeats,
+          });
+        } else {
+          batch.set(slotRef, {
+            'time': slot.time.trim(),
+            'totalSeats': ShowModel.defaultTotalSeats,
+            'bookedSeats': <int>[],
+          });
+        }
+      }
+
+      for (final doc in existingSlotsSnap.docs) {
+        if (!keptIds.contains(doc.id)) {
+          batch.delete(doc.reference);
+        }
+      }
+
+      await batch.commit();
       emit(state.copyWith(isSubmitting: false));
       return true;
     } catch (e) {
@@ -136,20 +177,20 @@ class ShowsCubit extends Cubit<ShowsState> {
     }
   }
 
-  /// Deletes a show from Firestore and best-effort removes its Storage image.
+  /// Deletes all timeSlots subcollection documents and the parent show in a WriteBatch.
   Future<bool> deleteShow(ShowModel show) async {
     emit(state.copyWith(isSubmitting: true, clearError: true));
     try {
-      await _firestore.collection('shows').doc(show.id).delete();
+      final docRef = _firestore.collection('shows').doc(show.id);
+      final slotsSnap = await docRef.collection('timeSlots').get();
 
-      if (show.imagePath.isNotEmpty) {
-        try {
-          await _storage.ref(show.imagePath).delete();
-        } catch (_) {
-          // Ignore missing Storage object so Firestore deletion still succeeds.
-        }
+      final batch = _firestore.batch();
+      for (final slotDoc in slotsSnap.docs) {
+        batch.delete(slotDoc.reference);
       }
+      batch.delete(docRef);
 
+      await batch.commit();
       emit(state.copyWith(isSubmitting: false));
       return true;
     } catch (e) {
@@ -159,21 +200,6 @@ class ShowsCubit extends Cubit<ShowsState> {
       ));
       return false;
     }
-  }
-
-  Future<({String url, String path})> _uploadShowImage(
-    String showId,
-    XFile imageFile,
-  ) async {
-    final bytes = await imageFile.readAsBytes();
-    final path = 'shows/$showId.jpg';
-    final ref = _storage.ref(path);
-    await ref.putData(
-      bytes,
-      SettableMetadata(contentType: 'image/jpeg'),
-    );
-    final url = await ref.getDownloadURL();
-    return (url: url, path: path);
   }
 
   @override

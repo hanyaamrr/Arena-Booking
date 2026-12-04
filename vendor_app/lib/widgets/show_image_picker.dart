@@ -1,19 +1,20 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
-/// Cross-platform image picker widget supporting camera and gallery.
+/// Cross-platform image picker widget supporting camera, gallery, and Base64 preview.
 class ShowImagePicker extends StatefulWidget {
   final void Function(XFile pickedImage) onImagePicked;
-  final String? initialImageUrl;
+  final String? initialImageBase64;
   final bool enabled;
 
   const ShowImagePicker({
     super.key,
     required this.onImagePicked,
-    this.initialImageUrl,
+    this.initialImageBase64,
     this.enabled = true,
   });
 
@@ -31,8 +32,8 @@ class _ShowImagePickerState extends State<ShowImagePicker> {
     final effectiveSource = kIsWeb ? ImageSource.gallery : source;
     final pickedFile = await ImagePicker().pickImage(
       source: effectiveSource,
-      imageQuality: 70,
-      maxWidth: 800,
+      imageQuality: 50,
+      maxWidth: 400,
     );
 
     if (pickedFile == null || !mounted) return;
@@ -43,6 +44,15 @@ class _ShowImagePickerState extends State<ShowImagePicker> {
     widget.onImagePicked(pickedFile);
   }
 
+  Uint8List? _decodeBase64(String? base64Str) {
+    if (base64Str == null || base64Str.trim().isEmpty) return null;
+    try {
+      return base64Decode(base64Str);
+    } catch (_) {
+      return null;
+    }
+  }
+
   Widget _buildPreview() {
     if (_pickedImage != null) {
       return kIsWeb
@@ -50,13 +60,13 @@ class _ShowImagePickerState extends State<ShowImagePicker> {
           : Image.file(File(_pickedImage!.path), fit: BoxFit.cover);
     }
 
-    final initialUrl = widget.initialImageUrl;
-    if (initialUrl != null && initialUrl.isNotEmpty) {
-      return Image.network(
-        initialUrl,
+    final existingBytes = _decodeBase64(widget.initialImageBase64);
+    if (existingBytes != null) {
+      return Image.memory(
+        existingBytes,
         fit: BoxFit.cover,
         errorBuilder: (_, __, ___) => const _ImagePlaceholder(
-          label: 'Could not load existing image',
+          label: 'Could not decode existing image',
         ),
       );
     }

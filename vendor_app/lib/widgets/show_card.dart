@@ -1,3 +1,6 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 
 import '../models/show_model.dart';
@@ -15,10 +18,20 @@ class ShowCard extends StatelessWidget {
     required this.onDelete,
   });
 
+  Uint8List? _decodeBase64(String base64Str) {
+    if (base64Str.trim().isEmpty) return null;
+    try {
+      return base64Decode(base64Str);
+    } catch (_) {
+      return null;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final formattedDate =
         MaterialLocalizations.of(context).formatMediumDate(show.showDate);
+    final imageBytes = _decodeBase64(show.imageBase64);
 
     return Card(
       clipBehavior: Clip.antiAlias,
@@ -32,9 +45,9 @@ class ShowCard extends StatelessWidget {
               child: SizedBox(
                 width: 80,
                 height: 80,
-                child: show.imageUrl.isNotEmpty
-                    ? Image.network(
-                        show.imageUrl,
+                child: imageBytes != null
+                    ? Image.memory(
+                        imageBytes,
                         fit: BoxFit.cover,
                         errorBuilder: (_, __, ___) => const _FallbackThumb(),
                       )
@@ -61,7 +74,7 @@ class ShowCard extends StatelessWidget {
                   ),
                   const SizedBox(height: 6),
                   Text(
-                    '$formattedDate • ${show.timeSlots.length} slot(s) • ${show.totalSeats} seats',
+                    '$formattedDate • ${ShowModel.defaultTotalSeats} seats',
                     style: Theme.of(context).textTheme.labelMedium?.copyWith(
                           color: Theme.of(context).colorScheme.primary,
                         ),

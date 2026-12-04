@@ -4,34 +4,55 @@ import 'package:vendor_app/models/show_model.dart';
 
 void main() {
   group('ShowModel', () {
-    test('toMap and fromMap round-trip preserves fields and default seats', () {
+    test('toMap and fromMap round-trip preserves imageBase64 and excludes timeSlots', () {
       final date = DateTime(2026, 12, 15);
       final show = ShowModel(
         id: 'show_1',
         title: 'Winter Stunt Show',
         description: 'Live arena stunt event',
-        imageUrl: 'https://example.com/poster.jpg',
-        imagePath: 'shows/show_1.jpg',
+        imageBase64: 'AQIDBA==',
         showDate: date,
         timeSlots: const [
-          TimeSlotModel(id: 'slot_1', label: '10:00 AM Matinee', bookedSeats: [1, 2]),
-          TimeSlotModel(id: 'slot_2', label: '2:00 PM Afternoon'),
+          TimeSlotModel(
+            id: 'slot_1',
+            time: '10:00 AM Matinee',
+            bookedSeats: [1, 2],
+          ),
         ],
       );
 
       final map = show.toMap();
-      final decoded = ShowModel.fromMap('show_1', map);
+      expect(map.containsKey('timeSlots'), isFalse);
+      expect(map['imageBase64'], 'AQIDBA==');
 
+      final decoded = ShowModel.fromMap('show_1', map);
       expect(decoded.id, 'show_1');
       expect(decoded.title, 'Winter Stunt Show');
       expect(decoded.description, 'Live arena stunt event');
-      expect(decoded.imageUrl, 'https://example.com/poster.jpg');
-      expect(decoded.imagePath, 'shows/show_1.jpg');
-      expect(decoded.totalSeats, 47);
+      expect(decoded.imageBase64, 'AQIDBA==');
       expect(decoded.showDate, date);
-      expect(decoded.timeSlots.length, 2);
-      expect(decoded.timeSlots.first.bookedSeats, [1, 2]);
-      expect(decoded.timeSlots.last.bookedSeats, isEmpty);
+      expect(decoded.timeSlots, isEmpty);
+    });
+  });
+
+  group('TimeSlotModel', () {
+    test('toMap and fromMap round-trip preserves time, totalSeats, and bookedSeats', () {
+      const slot = TimeSlotModel(
+        id: 'slot_1',
+        time: '2:00 PM Afternoon',
+        bookedSeats: [3, 14, 47],
+      );
+
+      final map = slot.toMap();
+      expect(map['time'], '2:00 PM Afternoon');
+      expect(map['totalSeats'], 47);
+      expect(map['bookedSeats'], [3, 14, 47]);
+
+      final decoded = TimeSlotModel.fromMap('slot_1', map);
+      expect(decoded.id, 'slot_1');
+      expect(decoded.time, '2:00 PM Afternoon');
+      expect(decoded.totalSeats, 47);
+      expect(decoded.bookedSeats, [3, 14, 47]);
     });
   });
 
