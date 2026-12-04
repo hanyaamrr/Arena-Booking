@@ -1,30 +1,76 @@
-// This is a basic Flutter widget test.
-//
-// To perform an interaction with a widget in your test, use the WidgetTester
-// utility in the flutter_test package. For example, you can send tap and scroll
-// gestures. You can also use WidgetTester to find child widgets in the widget
-// tree, read text, and verify that the values of widget properties are correct.
-
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-
-import 'package:vendor_app/main.dart';
+import 'package:vendor_app/cubits/shows/shows_state.dart';
+import 'package:vendor_app/models/show_model.dart';
 
 void main() {
-  testWidgets('Counter increments smoke test', (WidgetTester tester) async {
-    // Build our app and trigger a frame.
-    await tester.pumpWidget(const MyApp());
+  group('ShowModel', () {
+    test('toMap and fromMap round-trip preserves imageBase64 and excludes timeSlots', () {
+      final date = DateTime(2026, 12, 15);
+      final show = ShowModel(
+        id: 'show_1',
+        title: 'Winter Stunt Show',
+        description: 'Live arena stunt event',
+        imageBase64: 'AQIDBA==',
+        showDate: date,
+        timeSlots: const [
+          TimeSlotModel(
+            id: 'slot_1',
+            time: '10:00 AM Matinee',
+            bookedSeats: [1, 2],
+          ),
+        ],
+      );
 
-    // Verify that our counter starts at 0.
-    expect(find.text('0'), findsOneWidget);
-    expect(find.text('1'), findsNothing);
+      final map = show.toMap();
+      expect(map.containsKey('timeSlots'), isFalse);
+      expect(map['imageBase64'], 'AQIDBA==');
 
-    // Tap the '+' icon and trigger a frame.
-    await tester.tap(find.byIcon(Icons.add));
-    await tester.pump();
+      final decoded = ShowModel.fromMap('show_1', map);
+      expect(decoded.id, 'show_1');
+      expect(decoded.title, 'Winter Stunt Show');
+      expect(decoded.description, 'Live arena stunt event');
+      expect(decoded.imageBase64, 'AQIDBA==');
+      expect(decoded.showDate, date);
+      expect(decoded.timeSlots, isEmpty);
+    });
+  });
 
-    // Verify that our counter has incremented.
-    expect(find.text('0'), findsNothing);
-    expect(find.text('1'), findsOneWidget);
+  group('TimeSlotModel', () {
+    test('toMap and fromMap round-trip preserves time, totalSeats, and bookedSeats', () {
+      const slot = TimeSlotModel(
+        id: 'slot_1',
+        time: '2:00 PM Afternoon',
+        bookedSeats: [3, 14, 47],
+      );
+
+      final map = slot.toMap();
+      expect(map['time'], '2:00 PM Afternoon');
+      expect(map['totalSeats'], 47);
+      expect(map['bookedSeats'], [3, 14, 47]);
+
+      final decoded = TimeSlotModel.fromMap('slot_1', map);
+      expect(decoded.id, 'slot_1');
+      expect(decoded.time, '2:00 PM Afternoon');
+      expect(decoded.totalSeats, 47);
+      expect(decoded.bookedSeats, [3, 14, 47]);
+    });
+  });
+
+  group('ShowsState', () {
+    test('copyWith clears errorMessage when clearError is true', () {
+      const initial = ShowsState(
+        isLoading: false,
+        isSubmitting: true,
+        errorMessage: 'Something went wrong',
+      );
+
+      final cleared = initial.copyWith(
+        isSubmitting: false,
+        clearError: true,
+      );
+
+      expect(cleared.isSubmitting, isFalse);
+      expect(cleared.errorMessage, isNull);
+    });
   });
 }
