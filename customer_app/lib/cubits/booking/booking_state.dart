@@ -9,6 +9,10 @@ class BookingState {
     this.errorMessage,
   });
 
+  factory BookingState.initial() {
+    return const BookingState();
+  }
+
   BookingState copyWith({
     bool? isSubmitting,
     bool? isBookingSuccessful,
