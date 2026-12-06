@@ -6,7 +6,7 @@ class Booking {
   String? showId;
   String? slotId;
   List<int>? seatNumbers;
-  DateTime? bookingDate;
+  DateTime bookingDate;
 
   Booking({
     required this.id,
