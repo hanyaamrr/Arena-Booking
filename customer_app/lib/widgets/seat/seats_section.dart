@@ -20,7 +20,7 @@ class SeatsSection extends StatelessWidget {
         ),
       ),
       const SizedBox(width: 4),
-      Text(label, style: const TextStyle(fontSize: 12)),
+      Text(label, style: const TextStyle(fontSize: 12,color: Colors.white)),
     ],
   );
 
@@ -29,7 +29,7 @@ class SeatsSection extends StatelessWidget {
     return BlocBuilder<SeatSelectionCubit, SeatSelectionState>(
       builder: (context, state) {
         if (state.selectedSlot == null) {
-          return const Text('Choose a time slot to see available seats.');
+          return const Text('Choose a time slot to see available seats.', style: TextStyle(color:Color(0xFFFFFFFF)),);
         }
         return Column(
           children: [

@@ -39,11 +39,15 @@ class BookingBar extends StatelessWidget {
                 Expanded(
                   child: Text(
                     'Seats: ${seats.join(', ')}\n'
-                        '${_timeLeftText(state.myHoldTimeLeft)}',
+                        '${_timeLeftText(state.myHoldTimeLeft)}', style: TextStyle(color: Colors.white),
                   ),
                 ),
 
                 ElevatedButton(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFFFF4B33),
+                    foregroundColor: Colors.white,
+                  ),
                   onPressed: !canProceed
                       ? null
                       : () {
@@ -72,8 +76,9 @@ class BookingBar extends StatelessWidget {
                     width: 18,
                     height: 18,
                     child: CircularProgressIndicator(strokeWidth: 2),
+
                   )
-                      : Text('Book ${seats.length} seat(s)'),
+                      : Text('Book ${seats.length} seat(s)',),
                 ),
               ],
             ),

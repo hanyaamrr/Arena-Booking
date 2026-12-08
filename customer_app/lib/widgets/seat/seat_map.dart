@@ -73,8 +73,8 @@ class SeatMap extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 6),
         margin: const EdgeInsets.only(bottom: 12),
         decoration: BoxDecoration(
-            border: Border.all(), borderRadius: BorderRadius.circular(20)),
-        child: Text('${SeatConfig.totalSeats} Seats'),
+            border: Border.all(color: Colors.white), borderRadius: BorderRadius.circular(20)),
+        child: Text('${SeatConfig.totalSeats} Seats', style: TextStyle(color: Colors.white),),
       ),
       FittedBox(child: Column(children: rows)),
     ]);
