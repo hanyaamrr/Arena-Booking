@@ -8,7 +8,6 @@ import '../../cubits/booking/booking_cubit.dart';
 class BookingBar extends StatelessWidget {
   const BookingBar({super.key});
 
-  /// Remaining hold time, based on SeatHold.holdExpiresAt.
   String _timeLeftText(Duration? left) {
     if (left == null || left.isNegative) return 'Hold expired';
     final minutes = (left.inSeconds / 60).ceil();
@@ -66,7 +65,7 @@ class BookingBar extends StatelessWidget {
                                  timeSlot: currentSlot,
                                  seatNumbers: seats,
                                  userId: currentUid,
-                               ), // replace with your target class
+                               ),
                               ),
                             ),
                           );

@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../config/seat_config.dart';
 
-/// Seat layout driven by SeatConfig (47 seats).
 class SeatMap extends StatelessWidget {
   final Set<int> bookedSeats;
   final Set<int> heldByOthers;

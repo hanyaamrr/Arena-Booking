@@ -52,8 +52,6 @@ class SeatSelectionCubit extends Cubit<SeatSelectionState> {
   List<Map<String, dynamic>> _writeHolds(List<SeatHold> holds) =>
       holds.map((h) => h.toMap()).toList();
 
-  // ---------- Reading ----------
-
   Future<void> loadShow() async {
     emit(state.copyWith(isLoading: true, clearMessages: true));
     try {
@@ -74,7 +72,6 @@ class SeatSelectionCubit extends Cubit<SeatSelectionState> {
     }
   }
 
-  /// Real-time listener: emits whenever ANY customer holds or books a seat.
   void _listenToTimeSlots() {
     _slotsSubscription?.cancel();
     _slotsSubscription = _firestore
@@ -94,14 +91,12 @@ class SeatSelectionCubit extends Cubit<SeatSelectionState> {
     );
   }
 
-  /// Holds expire by time, not by a Firestore write, so re-evaluate them.
   void _startExpiryTimer() {
     _expiryTimer = Timer.periodic(const Duration(seconds: 10), (_) {
       if (!isClosed) emit(state.copyWith(tick: state.tick + 1));
     });
   }
 
-  // ---------- Selecting ----------
 
   Future<void> selectSlot(String slotId) async {
     final previous = state.selectedSlotId;
@@ -110,7 +105,6 @@ class SeatSelectionCubit extends Cubit<SeatSelectionState> {
     emit(state.copyWith(selectedSlotId: slotId, clearMessages: true));
   }
 
-  /// Tap on a seat: hold it for me, or release it if I already hold it.
   Future<void> toggleSeat(int seat) async {
     final slotId = state.selectedSlotId;
     final uid = state.userId;
@@ -124,7 +118,7 @@ class SeatSelectionCubit extends Cubit<SeatSelectionState> {
         final data = snap.data();
         final now = DateTime.now();
         final booked = List<int>.from(data?['bookedSeats'] ?? []);
-        // drop expired holds while we are here
+
         final holds = _readHolds(data).where((h) => h.isActive(now)).toList();
 
         if (booked.contains(seat)) {
@@ -136,7 +130,7 @@ class SeatSelectionCubit extends Cubit<SeatSelectionState> {
             throw SeatUnavailableException(
                 'Seat $seat is being held by another customer.');
           }
-          holds.removeAt(i); // release my own hold
+          holds.removeAt(i);
         } else {
           holds.add(SeatHold(seat, uid, now.add(SeatConfig.holdDuration)));
         }
@@ -149,10 +143,6 @@ class SeatSelectionCubit extends Cubit<SeatSelectionState> {
     }
   }
 
-  // ---------- Confirming ----------
-
-  /// Turns my held seats into booked seats and creates the booking document.
-  /// (Coordinate with the booking member: keep only ONE copy of this method.)
   Future<void> confirmBooking() async {
     final slotId = state.selectedSlotId;
     final uid = state.userId;
@@ -202,9 +192,6 @@ class SeatSelectionCubit extends Cubit<SeatSelectionState> {
     }
   }
 
-  // ---------- Releasing ----------
-
-  /// Release every hold I own in a slot (changing slot / leaving the screen).
   Future<void> _releaseMyHolds(String slotId) async {
     final uid = state.userId;
     if (uid == null) return;
@@ -217,7 +204,6 @@ class SeatSelectionCubit extends Cubit<SeatSelectionState> {
         tx.update(ref, {'heldSeats': _writeHolds(holds)});
       });
     } catch (_) {
-      // Holds expire by themselves, so a failed release is not critical.
     }
   }
 
