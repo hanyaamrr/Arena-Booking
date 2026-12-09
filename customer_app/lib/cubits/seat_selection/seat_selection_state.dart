@@ -11,6 +11,7 @@ class SeatSelectionState {
   final ShowModel? show;
   final Uint8List? imageBytes;
   final List<TimeSlotModel> slots;
+  final Map<String, Set<int>> bookedBySlot;
   final String? selectedSlotId;
   final int tick;
   final String? errorMessage;
@@ -25,6 +26,7 @@ class SeatSelectionState {
     this.show,
     this.imageBytes,
     this.slots = const [],
+    this.bookedBySlot = const {},
     this.selectedSlotId,
     this.tick = 0,
     this.errorMessage,
@@ -39,8 +41,9 @@ class SeatSelectionState {
     return null;
   }
 
-  Set<int> get bookedSeats =>
-      Set<int>.from(selectedSlot?.bookedSeats ?? const <int>[]);
+  // Set<int> get bookedSeats =>
+  //     Set<int>.from(selectedSlot?.bookedSeats ?? const <int>[]);
+  Set<int> get bookedSeats => bookedBySlot[selectedSlotId] ?? <int>{};
 
   List<SeatHold> get activeHolds {
     final now = DateTime.now();
@@ -79,6 +82,7 @@ class SeatSelectionState {
     ShowModel? show,
     Uint8List? imageBytes,
     List<TimeSlotModel>? slots,
+    Map<String, Set<int>>? bookedBySlot,
     String? selectedSlotId,
     int? tick,
     String? errorMessage,
@@ -94,6 +98,7 @@ class SeatSelectionState {
       show: show ?? this.show,
       imageBytes: imageBytes ?? this.imageBytes,
       slots: slots ?? this.slots,
+      bookedBySlot: bookedBySlot ?? this.bookedBySlot,
       selectedSlotId: selectedSlotId ?? this.selectedSlotId,
       tick: tick ?? this.tick,
       errorMessage: clearMessages ? null : (errorMessage ?? this.errorMessage),
