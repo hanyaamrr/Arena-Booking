@@ -64,14 +64,16 @@ class BookingConfirmationScreen extends StatelessWidget {
 
     return BlocConsumer<BookingCubit, BookingState>(
       listener: (context, state) {
-        ScaffoldMessenger.of(context)
-          ..hideCurrentSnackBar()
-          ..showSnackBar(
-            SnackBar(
-              content: Text(_friendlyError(state.errorMessage!)),
-              backgroundColor: _accentColor,
-            ),
-          );
+        if (state.errorMessage != null) {
+          ScaffoldMessenger.of(context)
+            ..hideCurrentSnackBar()
+            ..showSnackBar(
+              SnackBar(
+                content: Text(_friendlyError(state.errorMessage!)),
+                backgroundColor: _accentColor,
+              ),
+            );
+        }
       },
       builder: (context, state) {
         final success = state.isBookingSuccessful;

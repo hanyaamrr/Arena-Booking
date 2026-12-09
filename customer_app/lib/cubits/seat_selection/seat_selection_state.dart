@@ -15,6 +15,7 @@ class SeatSelectionState {
   final int tick;
   final String? errorMessage;
   final String? successMessage;
+  final List<SeatHold> heldSeats;
 
   const SeatSelectionState({
     this.userId,
@@ -28,6 +29,7 @@ class SeatSelectionState {
     this.tick = 0,
     this.errorMessage,
     this.successMessage,
+    this.heldSeats = const [],
   });
 
   TimeSlotModel? get selectedSlot {
@@ -41,10 +43,8 @@ class SeatSelectionState {
       Set<int>.from(selectedSlot?.bookedSeats ?? const <int>[]);
 
   List<SeatHold> get activeHolds {
-    final slot = selectedSlot;
-    if (slot == null) return const [];
     final now = DateTime.now();
-    return slot.heldSeats.where((h) => h.isActive(now)).toList();
+    return heldSeats.where((h) => h.isActive(now)).toList();
   }
 
 
@@ -84,6 +84,7 @@ class SeatSelectionState {
     String? errorMessage,
     String? successMessage,
     bool clearMessages = false,
+    List<SeatHold>? heldSeats,
   }) {
     return SeatSelectionState(
       userId: userId,
@@ -98,6 +99,7 @@ class SeatSelectionState {
       errorMessage: clearMessages ? null : (errorMessage ?? this.errorMessage),
       successMessage:
       clearMessages ? null : (successMessage ?? this.successMessage),
+      heldSeats: heldSeats ?? this.heldSeats,
     );
   }
 }
