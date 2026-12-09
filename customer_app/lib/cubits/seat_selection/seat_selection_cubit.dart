@@ -20,6 +20,8 @@ class SeatSelectionCubit extends Cubit<SeatSelectionState> {
   final FirebaseAuth _auth;
   StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? _slotsSubscription;
   StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? _holdsSubscription;
+  StreamSubscription<QuerySnapshot<Map<String, dynamic>>>?
+    _bookingsSubscription;
   Timer? _expiryTimer;
 
   SeatSelectionCubit({
@@ -34,6 +36,7 @@ class SeatSelectionCubit extends Cubit<SeatSelectionState> {
       )) {
     loadShow();
     _listenToTimeSlots();
+    _listenToBookings();
     _startExpiryTimer();
   }
 
@@ -96,6 +99,30 @@ class SeatSelectionCubit extends Cubit<SeatSelectionState> {
     );
   }
 
+  void _listenToBookings() {
+    _bookingsSubscription?.cancel();
+    _bookingsSubscription = _firestore
+        .collection('bookings')
+        .where('showId', isEqualTo: showId)
+        .snapshots()
+        .listen(
+          (snapshot) {
+        final bySlot = <String, Set<int>>{};
+        for (final doc in snapshot.docs) {
+          final data = doc.data();
+          final slotId = data['slotId'] as String?;
+          if (slotId == null) continue;
+          final seats = List<int>.from(data['seatNumbers'] ?? []);
+          bySlot.putIfAbsent(slotId, () => <int>{}).addAll(seats);
+        }
+        emit(state.copyWith(bookedBySlot: bySlot));
+      },
+      onError: (error) {
+        emit(state.copyWith(errorMessage: error.toString()));
+      },
+    );
+  }
+
   void _listenToHolds(String slotId) {
     _holdsSubscription?.cancel();
 
@@ -130,7 +157,7 @@ class SeatSelectionCubit extends Cubit<SeatSelectionState> {
     final previous = state.selectedSlotId;
     if (previous == slotId) return;
     if (previous != null) await _releaseMyHolds(previous);
-    emit(state.copyWith(selectedSlotId: slotId, clearMessages: true));
+    emit(state.copyWith(selectedSlotId: slotId, heldSeats: const [], clearMessages: true));
     _listenToHolds(slotId);
   }
 
@@ -140,6 +167,7 @@ class SeatSelectionCubit extends Cubit<SeatSelectionState> {
     if (slotId == null || uid == null) return;
 
     emit(state.copyWith(clearMessages: true));
+
     try {
       await _firestore.runTransaction((tx) async {
         final ref = _slotRef(slotId);
