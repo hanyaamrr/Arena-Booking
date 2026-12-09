@@ -17,12 +17,13 @@ class BookingState {
     bool? isSubmitting,
     bool? isBookingSuccessful,
     String? errorMessage,
+    bool resetErrorMessage = false,
   }) {
     return BookingState(
       isSubmitting: isSubmitting ?? this.isSubmitting,
       isBookingSuccessful:
           isBookingSuccessful ?? this.isBookingSuccessful,
-      errorMessage: errorMessage ?? this.errorMessage,
+      errorMessage: resetErrorMessage ? null : errorMessage ?? this.errorMessage,
     );
   }
 }

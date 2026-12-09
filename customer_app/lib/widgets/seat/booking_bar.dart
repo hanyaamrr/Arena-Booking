@@ -8,7 +8,6 @@ import '../../cubits/booking/booking_cubit.dart';
 class BookingBar extends StatelessWidget {
   const BookingBar({super.key});
 
-  /// Remaining hold time, based on SeatHold.holdExpiresAt.
   String _timeLeftText(Duration? left) {
     if (left == null || left.isNegative) return 'Hold expired';
     final minutes = (left.inSeconds / 60).ceil();
@@ -39,11 +38,15 @@ class BookingBar extends StatelessWidget {
                 Expanded(
                   child: Text(
                     'Seats: ${seats.join(', ')}\n'
-                        '${_timeLeftText(state.myHoldTimeLeft)}',
+                        '${_timeLeftText(state.myHoldTimeLeft)}', style: TextStyle(color: Colors.white),
                   ),
                 ),
 
                 ElevatedButton(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFFFF4B33),
+                    foregroundColor: Colors.white,
+                  ),
                   onPressed: !canProceed
                       ? null
                       : () {
@@ -62,7 +65,7 @@ class BookingBar extends StatelessWidget {
                                  timeSlot: currentSlot,
                                  seatNumbers: seats,
                                  userId: currentUid,
-                               ), // replace with your target class
+                               ),
                               ),
                             ),
                           );
@@ -72,8 +75,9 @@ class BookingBar extends StatelessWidget {
                     width: 18,
                     height: 18,
                     child: CircularProgressIndicator(strokeWidth: 2),
+
                   )
-                      : Text('Book ${seats.length} seat(s)'),
+                      : Text('Book ${seats.length} seat(s)',),
                 ),
               ],
             ),
