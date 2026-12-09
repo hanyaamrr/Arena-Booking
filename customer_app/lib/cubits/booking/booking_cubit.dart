@@ -168,14 +168,13 @@ class BookingCubit extends Cubit<BookingState> {
       resetErrorMessage: true,
     ));
 
-    final slotRef = _firestore
-        .collection('shows')
-        .doc(showId)
-        .collection('timeSlots')
-        .doc(slotId);
+    final showRef = _firestore.collection('shows').doc(showId);
+    final slotRef = showRef.collection('timeSlots').doc(slotId);
 
     final heldSeatsRef = slotRef.collection('heldSeats');
     final bookingRef = _firestore.collection('bookings').doc();
+    final notificationRef = 
+      _firestore.collection('notifications').doc();
 
     try {
       final slotSnapshot = await slotRef.get();
@@ -186,7 +185,9 @@ class BookingCubit extends Cubit<BookingState> {
 
       final data = slotSnapshot.data()!;
 
-      final bookedSeats = List<int>.from(data['bookedSeats']);
+      final bookedSeats = List<int>.from(
+        data['bookedSeats'] ?? [],
+      );
 
       final alreadyBooked = seatNumbers.any(
         (seat) => bookedSeats.contains(seat),
@@ -220,6 +221,30 @@ class BookingCubit extends Cubit<BookingState> {
         }
       }
 
+      final showSnapshot = await showRef.get();
+
+      if (!showSnapshot.exists) {
+        throw Exception('Show not found,');
+      }
+
+      final showTitle = 
+        showSnapshot.data()?['title'] as String? ?? 'Unknown Show';
+      
+      final allSlotsSnapshot = 
+        await showRef.collection('timeSlots').get();
+
+      int totalBookedSeats = 0;
+
+      for (final slot in allSlotsSnapshot.docs) {
+        final seats = List<int>.from(
+          slot.data()['bookedSeats'] ?? [],
+        );
+
+        totalBookedSeats += seats.length;
+      }
+
+      totalBookedSeats += seatNumbers.length;
+
       bookedSeats.addAll(seatNumbers);
 
       final booking = Booking(
@@ -248,6 +273,17 @@ class BookingCubit extends Cubit<BookingState> {
       for (final seat in seatNumbers) {
         batch.delete(heldSeatsRef.doc(seat.toString()));
       }
+
+      batch.set(notificationRef, {
+        'showId': showId,
+        'showTitle': showTitle,
+        'totalBookedSeats': totalBookedSeats,
+        'message':
+          '$totalBookedSeats seats booked for $showTitle',
+        'isRead': false,
+        'createdAt': FieldValue.serverTimestamp(),
+        'bookingId': bookingRef.id,
+      });
 
       await batch.commit();
 
