@@ -8,7 +8,12 @@ import '../cubits/shows/shows_state.dart';
 import '../models/show_model.dart';
 
 class VendorBookingsScreen extends StatefulWidget {
-    const VendorBookingsScreen({super.key});
+    final String? initialShowId;
+
+    const VendorBookingsScreen({
+        super.key,
+        this.initialShowId,
+    });
 
     @override
     State<VendorBookingsScreen> createState() => 
@@ -18,10 +23,31 @@ class VendorBookingsScreen extends StatefulWidget {
 class _VendorBookingsScreenState extends State<VendorBookingsScreen> {
     ShowModel? _selectedShow;
     TimeSlotModel? _selectedSlot;
+    bool _initialShowHandled = false;
 
     List<TimeSlotModel> _timeSlots = [];
     bool _isLoadingSlots = false;
     String? _slotsError;
+
+    void _applyInitialShow(List<ShowModel> shows) {
+        if (_initialShowHandled || widget.initialShowId == null) {
+            return;
+        }
+
+        for (final show in shows) {
+            if (show.id == widget.initialShowId) {
+                _initialShowHandled = true;
+
+                WidgetsBinding.instance.addPostFrameCallback((_) {
+                    if (mounted) {
+                        _selectShow(show);
+                    }
+                });
+
+                break;
+            }
+        }
+    }
 
     Future<void> _selectShow(ShowModel? show) async {
         if (show == null) return;
@@ -76,6 +102,10 @@ class _VendorBookingsScreenState extends State<VendorBookingsScreen> {
             ),
             body: BlocBuilder<ShowsCubit, ShowsState>(
                 builder: (context, showsState) {
+                    if (showsState.shows.isNotEmpty) {
+                        _applyInitialShow(showsState.shows);
+                    }
+                    
                     if (showsState.isLoading && showsState.shows.isEmpty) {
                         return const Center(
                             child: CircularProgressIndicator()

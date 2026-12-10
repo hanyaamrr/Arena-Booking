@@ -4,6 +4,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../cubits/notifications/notifications_cubit.dart';
 import '../cubits/notifications/notifications_state.dart';
 import '../models/notification_model.dart';
+import 'vendor_bookings_screen.dart';
 
 class VendorNotificationsScreen extends StatelessWidget {
     const VendorNotificationsScreen({super.key});
@@ -123,13 +124,24 @@ class _NotificationCard extends StatelessWidget {
                 : theme.colorScheme.surface,
             child: InkWell(
                 borderRadius: BorderRadius.circular(12),
-                onTap: isUnread
-                    ? () {
-                        context
+                onTap: () async {
+                    if (isUnread) {
+                        await context
                             .read<NotificationsCubit>()
                             .markAsRead(notification.notificationId);
                     }
-                    : null,
+
+                    if (!context.mounted) return;
+
+                    Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                            builder: (_) => VendorBookingsScreen(
+                                initialShowId: notification.showId,
+                            ),
+                        ),
+                    );
+                },
                 child: Padding(
                     padding: const EdgeInsets.all(16),
                     child: Row(
@@ -187,15 +199,13 @@ class _NotificationCard extends StatelessWidget {
                                                 color: theme.colorScheme.onSurfaceVariant,
                                             ),
                                         ),
-                                        if (isUnread) ...[
-                                            const SizedBox(height: 8),
-                                            Text(
-                                                'Tap to mark as read',
-                                                style: theme.textTheme.labelSmall?.copyWith(
-                                                    color: theme.colorScheme.primary,
-                                                ),
+                                        const SizedBox(height: 8),
+                                        Text(
+                                            'Tap to view show bookings',
+                                            style: theme.textTheme.labelSmall?.copyWith(
+                                                color: theme.colorScheme.primary,
                                             ),
-                                        ],
+                                        ),
                                     ],
                                 ),
                             ),
