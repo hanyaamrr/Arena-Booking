@@ -6,6 +6,12 @@ import 'cubits/shows/shows_cubit.dart';
 import 'firebase_options.dart';
 import 'screens/vendor_home_screen.dart';
 
+import 'cubits/bookings/bookings_cubit.dart';
+import 'services/booking_service.dart';
+
+import 'cubits/notifications/notifications_cubit.dart';
+import 'services/notification_service.dart';
+
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   var firebaseReady = false;
@@ -68,8 +74,19 @@ class VendorApp extends StatelessWidget {
       return materialApp;
     }
 
-    return BlocProvider(
-      create: (_) => ShowsCubit(),
+    return MultiBlocProvider(
+      providers: [
+        BlocProvider<ShowsCubit>(
+          create: (_) => ShowsCubit(),
+        ),
+        BlocProvider<BookingsCubit>(
+          create: (_) => BookingsCubit(BookingService()),
+        ),
+        BlocProvider<NotificationsCubit>(
+          create: (_) => NotificationsCubit(NotificationService())
+            ..listenToNotifications(),
+        ),
+      ],
       child: materialApp,
     );
   }

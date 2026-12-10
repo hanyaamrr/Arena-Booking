@@ -9,4 +9,7 @@ class SeatConfig {
 
   /// 47 - (4 * 9) = 11 seats in the back row.
   static const int backRowSeats = totalSeats - topRows * seatsPerTopRow;
+
+  /// How long a selected seat stays reserved for a customer.
+  static const Duration holdDuration = Duration(minutes: 5);
 }

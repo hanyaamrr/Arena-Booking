@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../models/show.dart';
 import '../services/auth_service.dart';
 import '../services/show_service.dart';
+import 'details_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -150,7 +151,13 @@ class _ShowCard extends StatelessWidget {
         ),
         title: Text(show.title),
         subtitle: Text(dateText),
-        onTap: () {},
+        onTap: () {
+          Navigator.of(context).push(
+            MaterialPageRoute(
+              builder: (_) => ShowDetailsScreen(showId: show.id),
+            ),
+          );
+        },
       ),
     );
   }
