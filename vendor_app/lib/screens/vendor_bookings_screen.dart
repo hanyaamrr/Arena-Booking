@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../cubits/bookings/bookings_cubit.dart';
 import '../cubits/bookings/bookings_state.dart';
@@ -28,6 +29,19 @@ class _VendorBookingsScreenState extends State<VendorBookingsScreen> {
     List<TimeSlotModel> _timeSlots = [];
     bool _isLoadingSlots = false;
     String? _slotsError;
+
+    final Map<String, Future<String?>> _emailCache = {};
+
+    Future<String?> _getUserEmail(String userId) {
+        return _emailCache.putIfAbsent(userId, () async {
+            final document = await FirebaseFirestore.instance
+                .collection('users')
+                .doc(userId)
+                .get();
+
+            return document.data()?['email'] as String?;
+        });
+    }
 
     void _applyInitialShow(List<ShowModel> shows) {
         if (_initialShowHandled || widget.initialShowId == null) {
@@ -277,14 +291,21 @@ class _VendorBookingsScreenState extends State<VendorBookingsScreen> {
                                         child: Column(
                                             crossAxisAlignment: CrossAxisAlignment.start,
                                             children: [
-                                                Text(
-                                                    'Booking ID: ${booking.bookingId}',
-                                                    style: const TextStyle(
-                                                        fontWeight: FontWeight.bold,
-                                                    ),
+                                                FutureBuilder<String?>(
+                                                    future: _getUserEmail(booking.userId),
+                                                    builder: (context, snapshot) {
+                                                        if (snapshot.connectionState == ConnectionState.waiting) {
+                                                            return const Text('Loading email...');
+                                                        }
+
+                                                        return Text(
+                                                            'Email: ${snapshot.data ?? 'Email not found'}',
+                                                            style: const TextStyle(
+                                                                fontWeight: FontWeight.bold,
+                                                            ),
+                                                        );
+                                                    },
                                                 ),
-                                                const SizedBox(height: 6),
-                                                Text('Customer ID: ${booking.userId}'),
                                                 const SizedBox(height: 6),
                                                 Text(
                                                     'Booking date: ${booking.bookingDate}',

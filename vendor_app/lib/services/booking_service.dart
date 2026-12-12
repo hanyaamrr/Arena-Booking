@@ -15,6 +15,7 @@ class BookingService {
             .collection('bookings')
             .where('showId', isEqualTo: showId)
             .where('slotId', isEqualTo: slotId)
+            .orderBy('bookingDate', descending: true)
             .snapshots()
             .map((snapshot) {
                 return snapshot.docs
