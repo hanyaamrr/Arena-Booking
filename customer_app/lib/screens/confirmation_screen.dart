@@ -6,6 +6,7 @@ import '../cubits/booking/booking_cubit.dart';
 import '../cubits/booking/booking_state.dart';
 import '../models/show.dart';
 import '../models/time_slot.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 
 const _backgroundColor = Color(0xFF263037);
 const _accentColor = Color(0xFFFF4B33);
@@ -269,12 +270,16 @@ class BookingConfirmationScreen extends StatelessWidget {
               onPressed: isSubmitting
                   ? null
                   : () {
+                      final uid = FirebaseAuth.instance.currentUser?.uid;
+                      if (uid == null)
+                        return;
+
                       context.read<BookingCubit>().confirmBooking(
-                            userId: userId,
-                            showId: show.id,
-                            slotId: timeSlot.id,
-                            seatNumbers: sortedSeats,
-                          );
+                        userId: uid,
+                        showId: show.id,
+                        slotId: timeSlot.id,
+                        seatNumbers: sortedSeats,
+                      );
                     },
               child: isSubmitting
                   ? const Row(

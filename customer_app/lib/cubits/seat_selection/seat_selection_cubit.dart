@@ -146,9 +146,32 @@ class SeatSelectionCubit extends Cubit<SeatSelectionState> {
     );
   }
 
+  Future<void> _deleteExpiredHolds(String slotId) async { 
+    try {
+      final holdsSnapshot = await _heldSeatsRef(slotId).get();
+      final now = DateTime.now();
+
+      for (final holdDoc in holdsSnapshot.docs) {
+        final data = holdDoc.data();
+        final expiry = (data['holdExpiresAt'] as Timestamp).toDate();
+
+        if (!expiry.isAfter(now)) {
+          await holdDoc.reference.delete();
+        }
+      }
+    } catch (e) {}
+  }
+
   void _startExpiryTimer() {
     _expiryTimer = Timer.periodic(const Duration(seconds: 10), (_) {
-      if (!isClosed) emit(state.copyWith(tick: state.tick + 1));
+      if (!isClosed) {
+        emit(state.copyWith(tick: state.tick + 1));
+
+        final slotId = state.selectedSlotId;
+        if (slotId != null) {
+          _deleteExpiredHolds(slotId);
+        }
+      }
     });
   }
 
@@ -163,7 +186,7 @@ class SeatSelectionCubit extends Cubit<SeatSelectionState> {
 
   Future<void> toggleSeat(int seat) async {
     final slotId = state.selectedSlotId;
-    final uid = state.userId;
+    final uid = _auth.currentUser?.uid;
     if (slotId == null || uid == null) return;
 
     emit(state.copyWith(clearMessages: true));
