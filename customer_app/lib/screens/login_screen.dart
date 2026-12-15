@@ -135,8 +135,8 @@ class _LoginScreenState extends State<LoginScreen> {
                           if (inputValue == null || inputValue.isEmpty) {
                             return 'This field is required';
                           }
-                          if (inputValue.length <= 8 || inputValue.length > 40) {
-                            return 'Password must be between 8 to 40 characters';
+                          if (inputValue.length < 6 || inputValue.length > 40) {
+                            return 'Password must be between 6 to 40 characters';
                           }
                           return null;
                         },
