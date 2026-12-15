@@ -11,6 +11,7 @@ import 'services/booking_service.dart';
 
 import 'cubits/notifications/notifications_cubit.dart';
 import 'services/notification_service.dart';
+import 'services/push_notification_service.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -23,6 +24,10 @@ Future<void> main() async {
   } catch (e) {
     debugPrint('Firebase initialization failed: $e');
   }
+  if (firebaseReady) {
+    await PushNotificationService().initialize();
+  }
+
   runApp(VendorApp(firebaseReady: firebaseReady));
 }
 
