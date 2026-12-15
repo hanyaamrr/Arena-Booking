@@ -7,16 +7,29 @@ class ShowService {
 
   static const String showsCollection = 'shows';
   static const String createdAtField = 'createdAt';
+  final Map<String, ShowModel> _showsCache = {};
 
-  Stream<List<ShowModel>> getLatestShows({int limit = 20}) {
-    return _db
-        .collection(showsCollection)
+
+  Stream<List<ShowModel>> getLatestShows() {
+    return _db.collection('shows')
         .orderBy(createdAtField, descending: true)
-        .limit(limit)
         .snapshots()
         .map((snapshot) {
-      return snapshot.docs.map((doc) => ShowModel.fromDoc(doc)).toList();
-    });
+          for (final change in snapshot.docChanges) {
+            final showId = change.doc.id;
+
+            if (change.type == DocumentChangeType.removed) {
+              _showsCache.remove(showId);
+            } else {
+              _showsCache[showId] = ShowModel.fromDoc(change.doc);
+            }
+          }
+
+          final shows = _showsCache.values.toList()..sort((a,b){
+            return b.showDate.compareTo(a.showDate);
+          });
+          return shows;
+        });
   }
 
   List<ShowModel> searchByTitle(List<ShowModel> shows, String query) {

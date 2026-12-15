@@ -9,16 +9,24 @@ class NotificationService {
         : _firestore = firestore ?? FirebaseFirestore.instance;
 
     Stream<List<NotificationModel>> getNotifications() {
-        return _firestore
-            .collection('notifications')
-            .orderBy('createdAt', descending: true)
-            .snapshots()
-            .map(
-                (snapshot) => snapshot.docs
-                    .map((document) =>
-                        NotificationModel.fromFirestore(document))
-                    .toList(),
-            );
+      final _notificationsCache = <String, NotificationModel>{};
+      return _firestore
+          .collection('notifications')
+          .orderBy('createdAt', descending: true)
+          .snapshots()
+          .map((snapshot) {
+            for (final change in snapshot.docChanges) {
+              final notificationId = change.doc.id;
+
+              if (change.type == DocumentChangeType.removed) {
+                _notificationsCache.remove(notificationId);
+              } else {
+                _notificationsCache[notificationId] =
+                    NotificationModel.fromFirestore(change.doc);
+              }
+            }
+          return _notificationsCache.values.toList()..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+        });
     }
 
     Future<void> markAsRead(String notificationId) {

@@ -56,6 +56,7 @@ class BookingBar extends StatelessWidget {
                           // if (currentShow == null || currentSlot == null || currentUid == null) {
                           //   return;
                           // }
+                          final cachedSlots = context.read<SeatSelectionCubit>().cachedTimeSlots;
                           Navigator.of(context).push(
                             MaterialPageRoute(
                               builder: (_) => BlocProvider(
@@ -65,6 +66,7 @@ class BookingBar extends StatelessWidget {
                                  timeSlot: currentSlot,
                                  seatNumbers: seats,
                                  userId: currentUid,
+                                  cachedSlots: cachedSlots,
                                ),
                               ),
                             ),

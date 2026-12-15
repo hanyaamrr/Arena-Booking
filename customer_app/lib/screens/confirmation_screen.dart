@@ -1,12 +1,12 @@
 
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 
 import '../cubits/booking/booking_cubit.dart';
 import '../cubits/booking/booking_state.dart';
 import '../models/show.dart';
 import '../models/time_slot.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 
 const _backgroundColor = Color(0xFF263037);
 const _accentColor = Color(0xFFFF4B33);
@@ -24,6 +24,7 @@ class BookingConfirmationScreen extends StatelessWidget {
   final TimeSlotModel timeSlot;
   final List<int> seatNumbers;
   final String userId;
+  final List<TimeSlotModel> cachedSlots;
 
   const BookingConfirmationScreen({
     super.key,
@@ -31,6 +32,7 @@ class BookingConfirmationScreen extends StatelessWidget {
     required this.timeSlot,
     required this.seatNumbers,
     required this.userId,
+    required this.cachedSlots,
   });
 
   String _formatDate(DateTime d) =>
@@ -279,6 +281,7 @@ class BookingConfirmationScreen extends StatelessWidget {
                         showId: show.id,
                         slotId: timeSlot.id,
                         seatNumbers: sortedSeats,
+                        cachedSlots: cachedSlots,
                       );
                     },
               child: isSubmitting
