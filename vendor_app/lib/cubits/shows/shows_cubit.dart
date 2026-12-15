@@ -10,6 +10,7 @@ import 'shows_state.dart';
 class ShowsCubit extends Cubit<ShowsState> {
   final FirebaseFirestore _firestore;
   StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? _showsSubscription;
+  final Map<String, ShowModel> _showsCache = {};
 
   ShowsCubit({
     FirebaseFirestore? firestore,
@@ -29,7 +30,17 @@ class ShowsCubit extends Cubit<ShowsState> {
         .snapshots()
         .listen(
       (snapshot) {
-        final shows = snapshot.docs.map(ShowModel.fromFirestore).toList();
+        for (final change in snapshot.docChanges) {
+          final showId = change.doc.id;
+
+          if (change.type == DocumentChangeType.removed) {
+            _showsCache.remove(showId);
+          } else {
+            _showsCache[showId] = ShowModel.fromFirestore(change.doc);
+          }
+        }
+
+        final shows = _showsCache.values.toList();
         emit(state.copyWith(
           isLoading: false,
           shows: shows,
