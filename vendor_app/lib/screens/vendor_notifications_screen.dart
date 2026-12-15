@@ -4,7 +4,6 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../cubits/notifications/notifications_cubit.dart';
 import '../cubits/notifications/notifications_state.dart';
 import '../models/notification_model.dart';
-import 'vendor_bookings_screen.dart';
 
 class VendorNotificationsScreen extends StatelessWidget {
     const VendorNotificationsScreen({super.key});
@@ -130,17 +129,6 @@ class _NotificationCard extends StatelessWidget {
                             .read<NotificationsCubit>()
                             .markAsRead(notification.notificationId);
                     }
-
-                    if (!context.mounted) return;
-
-                    Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                            builder: (_) => VendorBookingsScreen(
-                                initialShowId: notification.showId,
-                            ),
-                        ),
-                    );
                 },
                 child: Padding(
                     padding: const EdgeInsets.all(16),
@@ -201,7 +189,7 @@ class _NotificationCard extends StatelessWidget {
                                         ),
                                         const SizedBox(height: 8),
                                         Text(
-                                            'Tap to view show bookings',
+                                            isUnread ? 'Tap to mark as read' : 'Read',
                                             style: theme.textTheme.labelSmall?.copyWith(
                                                 color: theme.colorScheme.primary,
                                             ),

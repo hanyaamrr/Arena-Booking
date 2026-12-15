@@ -1,5 +1,12 @@
+import 'dart:html' as html;
+import 'dart:convert';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
+import 'package:flutter/material.dart';
+
+import '../app_navigation.dart';
+import '../screens/vendor_bookings_screen.dart';
 
 class PushNotificationService {
     static const String _vapidKey = 
@@ -10,14 +17,10 @@ class PushNotificationService {
 
     Future<void> initialize() async {
         try {
-            final settings = await _messaging.requestPermission(
-                alert: true,
-                badge: true,
-                sound: true,
-            );
+            final permission = await html.Notification.requestPermission();
 
-            if (settings.authorizationStatus != AuthorizationStatus.authorized) {
-                print('Notification permission was not granted.');
+            if (permission != 'granted') {
+                print('Chrome notification permission was not granted.');
                 return;
             }
 
@@ -32,11 +35,42 @@ class PushNotificationService {
 
             await _saveToken(token);
 
+            _listenForBackgroundNotificationClicks();
+
             _messaging.onTokenRefresh.listen((newToken) {
                 _saveToken(newToken);
             });
 
-            print('Vendor FCM tiken registered successfully.');
+        FirebaseMessaging.onMessage.listen((RemoteMessage message) {
+            final title = message.data['title'] ?? 'Arena Booking';
+            final body = message.data['body'] ?? 'A new booking was received.';
+            final showId = message.data['showId']?.toString();
+
+            final desktopNotification = html.Notification(
+                title,
+                body: body,
+                icon: '/icons/Icon-192.png',
+            );
+
+        desktopNotification.onClick.listen((event) {
+            desktopNotification.close();
+
+            if (showId == null || showId.isEmpty) {
+                print('No showId found in notification.');
+                return;
+            }
+
+            navigatorKey.currentState?.push(
+            MaterialPageRoute(
+                builder: (_) => VendorBookingsScreen(
+                initialShowId: showId,
+                ),
+            ),
+            );
+        });
+        });
+
+            print('Vendor FCM token registered successfully.');
             print('FCM Token: $token');
         } catch (e) {
             print('Push notification initialization failed: $e');
@@ -52,5 +86,34 @@ class PushNotificationService {
                 'platform': 'web',
                 'updatedAt': FieldValue.serverTimestamp(),
             }, SetOptions(merge: true));
+    }
+
+
+    void _listenForBackgroundNotificationClicks() {
+        html.window.navigator.serviceWorker?.onMessage.listen((event) {
+            try {
+                final message = jsonDecode(event.data as String);
+
+                if (message['type'] != 'OPEN_SHOW_BOOKINGS') {
+                    return;
+                }
+
+                final showId = message['showId']?.toString();
+
+                if (showId == null || showId.isEmpty) {
+                    return;
+                }
+
+                navigatorKey.currentState?.push(
+                    MaterialPageRoute(
+                        builder: (_) => VendorBookingsScreen(
+                            initialShowId: showId,
+                        ),
+                    ),
+                );
+            } catch (e) {
+                print('Failed to handle notification click: $e');
+            }
+        });
     }
 }
