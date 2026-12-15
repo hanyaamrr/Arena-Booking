@@ -41,8 +41,6 @@ class SeatSelectionState {
     return null;
   }
 
-  // Set<int> get bookedSeats =>
-  //     Set<int>.from(selectedSlot?.bookedSeats ?? const <int>[]);
   Set<int> get bookedSeats => bookedBySlot[selectedSlotId] ?? <int>{};
 
   List<SeatHold> get activeHolds {

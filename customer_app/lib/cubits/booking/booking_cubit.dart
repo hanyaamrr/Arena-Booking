@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../../models/booking.dart';
+import '../../models/time_slot.dart';
 import 'booking_state.dart';
 
 class BookingCubit extends Cubit<BookingState> {
@@ -140,12 +141,12 @@ class BookingCubit extends Cubit<BookingState> {
         .collection('heldSeats');
 
     try {
-      final holdsSnapshot = await heldSeatsRef.get();
+      final holdsSnapshot = await heldSeatsRef
+      .where('heldBy', isEqualTo: userId)
+      .get();
 
       for (final holdDoc in holdsSnapshot.docs) {
-        if (holdDoc.data()['heldBy'] == userId) {
-          await holdDoc.reference.delete();
-        }
+        await holdDoc.reference.delete();
       }
 
     } catch (error) {
@@ -161,6 +162,7 @@ class BookingCubit extends Cubit<BookingState> {
     required String showId,
     required String slotId,
     required List<int> seatNumbers,
+    required List<TimeSlotModel> cachedSlots,
   }) async {
     emit(state.copyWith(
       isSubmitting: true,
@@ -173,8 +175,7 @@ class BookingCubit extends Cubit<BookingState> {
 
     final heldSeatsRef = slotRef.collection('heldSeats');
     final bookingRef = _firestore.collection('bookings').doc();
-    final notificationRef = 
-      _firestore.collection('notifications').doc();
+    final notificationRef = _firestore.collection('notifications').doc();
 
     try {
       final slotSnapshot = await slotRef.get();
@@ -227,20 +228,12 @@ class BookingCubit extends Cubit<BookingState> {
         throw Exception('Show not found,');
       }
 
-      final showTitle = 
-        showSnapshot.data()?['title'] as String? ?? 'Unknown Show';
+      final showTitle = showSnapshot.data()?['title'] as String? ?? 'Unknown Show';
       
-      final allSlotsSnapshot = 
-        await showRef.collection('timeSlots').get();
-
       int totalBookedSeats = 0;
 
-      for (final slot in allSlotsSnapshot.docs) {
-        final seats = List<int>.from(
-          slot.data()['bookedSeats'] ?? [],
-        );
-
-        totalBookedSeats += seats.length;
+      for (final slot in cachedSlots) {
+        totalBookedSeats += slot.bookedSeats.length;
       }
 
       totalBookedSeats += seatNumbers.length;

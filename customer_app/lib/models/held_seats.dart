@@ -1,17 +1,28 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 class SeatHold {
+  final String id;
   final int seatNumber;
   final String heldBy;
   final DateTime holdExpiresAt;
 
-  SeatHold(this.seatNumber, this.heldBy, this.holdExpiresAt);
+  SeatHold({
+    required this.id,
+    required this.seatNumber,
+    required this.heldBy,
+    required this.holdExpiresAt,
+  });
 
-  factory SeatHold.fromMap(Map<String, dynamic> m) => SeatHold(
-        m['seatNumber'] as int,
-        m['heldBy'] as String,
-        (m['holdExpiresAt'] as Timestamp).toDate(),
-      );
+  factory SeatHold.fromDoc(DocumentSnapshot<Map<String, dynamic>> doc) {
+    final m = doc.data()!;
+
+    return SeatHold(
+      id: doc.id,
+      seatNumber: int.parse(doc.id),
+      heldBy: m['heldBy'] as String,
+      holdExpiresAt: (m['holdExpiresAt'] as Timestamp).toDate(),
+    );
+  }
 
   Map<String, dynamic> toMap() => {
         'seatNumber': seatNumber,

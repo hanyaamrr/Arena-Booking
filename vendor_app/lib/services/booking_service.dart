@@ -11,16 +11,25 @@ class BookingService {
         required String showId,
         required String slotId,
     }) {
-        return _firestore
-            .collection('bookings')
-            .where('showId', isEqualTo: showId)
-            .where('slotId', isEqualTo: slotId)
-            .orderBy('bookingDate', descending: true)
-            .snapshots()
-            .map((snapshot) {
-                return snapshot.docs
-                .map((doc) => BookingModel.fromFirestore(doc))
-                .toList();
-            });
-    }
+      final Map<String, BookingModel> _bookingsCache = {};
+      return _firestore
+          .collection('bookings')
+          .where('showId', isEqualTo: showId)
+          .where('slotId', isEqualTo: slotId)
+          .orderBy('bookingDate', descending: true)
+          .snapshots()
+          .map((snapshot) {
+        for (final change in snapshot.docChanges) {
+          final bookingId = change.doc.id;
+
+          if (change.type == DocumentChangeType.removed) {
+            _bookingsCache.remove(bookingId);
+          } else {
+            _bookingsCache[bookingId] =
+                BookingModel.fromFirestore(change.doc);
+          }
+        }
+        return _bookingsCache.values.toList();
+          });
+  }
 }
