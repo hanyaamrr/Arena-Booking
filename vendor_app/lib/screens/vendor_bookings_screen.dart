@@ -145,7 +145,7 @@ class _VendorBookingsScreenState extends State<VendorBookingsScreen> {
                             const SizedBox(height: 12),
 
                             DropdownButtonFormField<ShowModel>(
-                                initialValue: _selectedShow,
+                                value: _selectedShow,
                                 isExpanded: true,
                                 decoration: const InputDecoration(
                                     border: OutlineInputBorder(),
@@ -189,7 +189,7 @@ class _VendorBookingsScreenState extends State<VendorBookingsScreen> {
                                     const Text('No sessions available for this show.')
                                 else
                                     DropdownButtonFormField<TimeSlotModel>(
-                                        initialValue: _selectedSlot,
+                                        value: _selectedSlot,
                                         isExpanded: true,
                                         decoration: const InputDecoration(
                                             border: OutlineInputBorder(),
