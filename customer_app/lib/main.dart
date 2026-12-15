@@ -1,11 +1,10 @@
-
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:firebase_core/firebase_core.dart';
-//import 'package:firebase_auth/firebase_auth.dart';
 
-import 'firebase_options.dart';
+import 'cubits/auth/auth_cubit.dart';
 import 'cubits/booking/booking_cubit.dart';
+import 'firebase_options.dart';
 import 'screens/auth_gate.dart';
 
 Future<void> main() async {
@@ -15,7 +14,6 @@ Future<void> main() async {
     options: DefaultFirebaseOptions.currentPlatform,
   );
 
-
   runApp(const MyApp());
 }
 
@@ -24,8 +22,15 @@ class MyApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return BlocProvider(
-      create: (_) => BookingCubit(),
+    return MultiBlocProvider(
+      providers: [
+        BlocProvider<AuthCubit>(
+          create: (_) => AuthCubit(),
+        ),
+        BlocProvider<BookingCubit>(
+          create: (_) => BookingCubit(),
+        ),
+      ],
       child: MaterialApp(
         debugShowCheckedModeBanner: false,
         theme: ThemeData(
@@ -34,6 +39,7 @@ class MyApp extends StatelessWidget {
           colorScheme: ColorScheme.fromSeed(
             seedColor: const Color(0xFFFF4B33),
             brightness: Brightness.dark,
+            primary: const Color(0xFFFF4B33),
           ),
         ),
         home: const AuthGate(),

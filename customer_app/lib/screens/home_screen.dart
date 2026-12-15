@@ -1,9 +1,10 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../cubits/auth/auth_cubit.dart';
 import '../models/show.dart';
-import '../services/auth_service.dart';
 import '../services/show_service.dart';
 import 'details_screen.dart';
 
@@ -15,7 +16,6 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
-  final _authService = AuthService();
   final _showService = ShowService();
   final _searchController = TextEditingController();
 
@@ -44,7 +44,7 @@ class _HomeScreenState extends State<HomeScreen> {
           IconButton(
             icon: const Icon(Icons.logout),
             tooltip: 'Logout',
-            onPressed: () => _authService.logout(),
+            onPressed: () => context.read<AuthCubit>().logout(),
           ),
         ],
       ),
