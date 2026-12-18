@@ -1,16 +1,56 @@
-# vendor_app
+# BSM – Seat Booking System
 
-A new Flutter project.
+BSM is a group project developed using Flutter and Firebase. It consists of two applications designed to support the seat booking process from both the customer and vendor sides.
+
+## Applications
+
+### Customer App
+- Browse available shows and view show details.
+- Select show time slots.
+- Choose seats through an interactive seating layout.
+- Temporarily hold selected seats for 5 minutes.
+- View real-time seat availability.
+- Confirm bookings.
+- Receive booking notifications.
+
+### Vendor App
+- Add, edit, and delete shows.
+- Manage show time slots.
+- View bookings for each session.
+- Monitor booked seats.
+- Receive booking notifications.
+
+## Technologies Used
+- Flutter
+- Dart
+- Firebase Authentication
+- Cloud Firestore
+
+## Key Functionality
+
+- Real-time synchronization of seat availability.
+- Temporary seat reservations with automatic expiration.
+- Booking management across customer and vendor applications.
+- Firestore-based data storage and updates.
+
 
 ## Getting Started
 
-This project is a starting point for a Flutter application.
+1. Clone the repository.
+2. Navigate to the application you want to run.
+3. Install dependencies:
 
-A few resources to get you started if this is your first Flutter project:
+   ```bash
+   flutter pub get
+   ```
 
-- [Lab: Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Cookbook: Useful Flutter samples](https://docs.flutter.dev/cookbook)
+4. Configure Firebase for the application.
+5. Run the application:
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+   ```bash
+   flutter run
+   ```
+
+## Project Type
+
+Academic group project.
