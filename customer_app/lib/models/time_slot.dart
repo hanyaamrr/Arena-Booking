@@ -24,9 +24,7 @@ class TimeSlotModel {
       time: d['time'] ?? '',
       totalSeats: d['totalSeats'] ?? SeatConfig.totalSeats,
       bookedSeats: List<int>.from(d['bookedSeats'] ?? []).toSet(),
-      heldSeats: (d['heldSeats'] as List? ?? [])
-          .map((e) => SeatHold.fromMap(Map<String, dynamic>.from(e)))
-          .toList(),
+      heldSeats:[]
     );
   }
 }

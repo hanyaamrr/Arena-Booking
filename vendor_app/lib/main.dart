@@ -5,6 +5,16 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'cubits/shows/shows_cubit.dart';
 import 'firebase_options.dart';
 import 'screens/vendor_home_screen.dart';
+import 'screens/vendor_bookings_screen.dart';
+
+import 'cubits/bookings/bookings_cubit.dart';
+import 'services/booking_service.dart';
+
+import 'cubits/notifications/notifications_cubit.dart';
+import 'services/notification_service.dart';
+import 'services/push_notification_service.dart';
+
+import 'app_navigation.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -17,6 +27,10 @@ Future<void> main() async {
   } catch (e) {
     debugPrint('Firebase initialization failed: $e');
   }
+  if (firebaseReady) {
+    await PushNotificationService().initialize();
+  }
+
   runApp(VendorApp(firebaseReady: firebaseReady));
 }
 
@@ -32,6 +46,7 @@ class VendorApp extends StatelessWidget {
     const surfaceColor = Color(0xFF2E3A42);
 
     final materialApp = MaterialApp(
+      navigatorKey: navigatorKey,
       title: 'Arena Vendor App',
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
@@ -60,7 +75,7 @@ class VendorApp extends StatelessWidget {
         ),
       ),
       home: firebaseReady
-          ? const VendorHomeScreen()
+          ? const _VendorStartupScreen()
           : const _FirebaseNotConfiguredScreen(),
     );
 
@@ -68,8 +83,19 @@ class VendorApp extends StatelessWidget {
       return materialApp;
     }
 
-    return BlocProvider(
-      create: (_) => ShowsCubit(),
+    return MultiBlocProvider(
+      providers: [
+        BlocProvider<ShowsCubit>(
+          create: (_) => ShowsCubit(),
+        ),
+        BlocProvider<BookingsCubit>(
+          create: (_) => BookingsCubit(BookingService()),
+        ),
+        BlocProvider<NotificationsCubit>(
+          create: (_) => NotificationsCubit(NotificationService())
+            ..listenToNotifications(),
+        ),
+      ],
       child: materialApp,
     );
   }
@@ -105,5 +131,41 @@ class _FirebaseNotConfiguredScreen extends StatelessWidget {
         ),
       ),
     );
+  }
+}
+
+class _VendorStartupScreen extends StatefulWidget {
+  const _VendorStartupScreen({super.key});
+
+  @override
+  State<_VendorStartupScreen> createState() =>
+    _VendorStartupScreenState();
+}
+
+class _VendorStartupScreenState extends State<_VendorStartupScreen> {
+  @override
+  void initState() {
+    super.initState();
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final showId = Uri.base.queryParameters['showId'];
+
+      if (!mounted || showId == null || showId.isEmpty) {
+        return;
+      }
+
+      Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (_) => VendorBookingsScreen(
+            initialShowId: showId,
+          ),
+        ),
+      );
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return const VendorHomeScreen();
   }
 }

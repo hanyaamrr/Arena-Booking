@@ -5,7 +5,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
-/// Cross-platform image picker widget supporting camera, gallery, and Base64 preview.
+import 'web_camera_dialog.dart';
+
 class ShowImagePicker extends StatefulWidget {
   final void Function(XFile pickedImage) onImagePicked;
   final String? initialImageBase64;
@@ -29,12 +30,20 @@ class _ShowImagePickerState extends State<ShowImagePicker> {
     if (!widget.enabled) return;
     FocusScope.of(context).unfocus();
 
-    final effectiveSource = kIsWeb ? ImageSource.gallery : source;
-    final pickedFile = await ImagePicker().pickImage(
-      source: effectiveSource,
-      imageQuality: 50,
-      maxWidth: 400,
-    );
+    XFile? pickedFile;
+
+    if (kIsWeb && source == ImageSource.camera) {
+      pickedFile = await showDialog<XFile>(
+        context: context,
+        builder: (_) => const WebCameraDialog(),
+      );
+    } else {
+      pickedFile = await ImagePicker().pickImage(
+        source: source,
+        imageQuality: 50,
+        maxWidth: 400,
+      );
+    }
 
     if (pickedFile == null || !mounted) return;
 
@@ -93,7 +102,7 @@ class _ShowImagePickerState extends State<ShowImagePicker> {
             Expanded(
               child: OutlinedButton.icon(
                 onPressed:
-                    widget.enabled ? () => _pickImage(ImageSource.camera) : null,
+                widget.enabled ? () => _pickImage(ImageSource.camera) : null,
                 icon: const Icon(Icons.camera_alt_outlined),
                 label: const Text('Camera'),
               ),
@@ -136,8 +145,8 @@ class _ImagePlaceholder extends StatelessWidget {
           Text(
             label,
             style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                  color: colorScheme.onSurfaceVariant,
-                ),
+              color: colorScheme.onSurfaceVariant,
+            ),
           ),
         ],
       ),

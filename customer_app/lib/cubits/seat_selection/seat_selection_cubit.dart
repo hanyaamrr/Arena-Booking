@@ -18,7 +18,14 @@ class SeatSelectionCubit extends Cubit<SeatSelectionState> {
   final String showId;
   final FirebaseFirestore _firestore;
   final FirebaseAuth _auth;
+
+  final Map<String, Map<String, dynamic>> _bookingCache = {};
+  final Map<String, TimeSlotModel> _timeSlotsCache = {};
+  final Map<String, SeatHold> _holdsCache = {};
+
   StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? _slotsSubscription;
+  StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? _holdsSubscription;
+  StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? _bookingsSubscription;
   Timer? _expiryTimer;
 
   SeatSelectionCubit({
@@ -33,6 +40,7 @@ class SeatSelectionCubit extends Cubit<SeatSelectionState> {
       )) {
     loadShow();
     _listenToTimeSlots();
+    _listenToBookings();
     _startExpiryTimer();
   }
 
@@ -41,18 +49,14 @@ class SeatSelectionCubit extends Cubit<SeatSelectionState> {
       .doc(showId)
       .collection('timeSlots')
       .doc(slotId);
+  
+  CollectionReference<Map<String, dynamic>> _heldSeatsRef(String slotId) {
+    return _slotRef(slotId).collection('heldSeats');
+  }
 
-  // ---------- SeatHold <-> Firestore helpers ----------
-
-  List<SeatHold> _readHolds(Map<String, dynamic>? data) =>
-      (data?['heldSeats'] as List? ?? [])
-          .map((e) => SeatHold.fromMap(Map<String, dynamic>.from(e)))
-          .toList();
-
-  List<Map<String, dynamic>> _writeHolds(List<SeatHold> holds) =>
-      holds.map((h) => h.toMap()).toList();
-
-  // ---------- Reading ----------
+  List<TimeSlotModel> get cachedTimeSlots{
+    return _timeSlotsCache.values.toList();
+  }
 
   Future<void> loadShow() async {
     emit(state.copyWith(isLoading: true, clearMessages: true));
@@ -74,49 +78,132 @@ class SeatSelectionCubit extends Cubit<SeatSelectionState> {
     }
   }
 
-  /// Real-time listener: emits whenever ANY customer holds or books a seat.
   void _listenToTimeSlots() {
     _slotsSubscription?.cancel();
+
     _slotsSubscription = _firestore
         .collection('shows')
         .doc(showId)
         .collection('timeSlots')
         .snapshots()
         .listen(
-          (snapshot) {
-        final slots = snapshot.docs.map(TimeSlotModel.fromDoc).toList()
-          ..sort((a, b) => a.id.compareTo(b.id));
+      (snapshot) {
+        for (final change in snapshot.docChanges) {
+          final slotId = change.doc.id;
+
+          if (change.type == DocumentChangeType.removed) {
+            _timeSlotsCache.remove(slotId);
+          } else {
+            _timeSlotsCache[slotId] =
+                TimeSlotModel.fromDoc(change.doc);
+          }
+        }
+        final slots = _timeSlotsCache.values.toList()..sort((a, b) => a.id.compareTo(b.id));
         emit(state.copyWith(slots: slots, slotsLoaded: true));
       },
       onError: (error) {
-        emit(state.copyWith(slotsLoaded: true, errorMessage: error.toString()));
+        emit(state.copyWith(slotsLoaded: true,errorMessage: error.toString()));
       },
     );
   }
 
-  /// Holds expire by time, not by a Firestore write, so re-evaluate them.
-  void _startExpiryTimer() {
-    _expiryTimer = Timer.periodic(const Duration(seconds: 10), (_) {
-      if (!isClosed) emit(state.copyWith(tick: state.tick + 1));
+  void _listenToBookings() {
+    _bookingsSubscription = _firestore
+        .collection('bookings')
+        .where('showId', isEqualTo: showId)
+        .snapshots()
+        .listen((snapshot) {
+      for (final change in snapshot.docChanges) {
+        final bookingId = change.doc.id;
+
+        if (change.type == DocumentChangeType.removed) {
+          _bookingCache.remove(bookingId);
+        } else {
+          _bookingCache[bookingId] = change.doc.data()!;
+        }
+      }
+
+      final bySlot = <String, Set<int>>{};
+
+      for (final data in _bookingCache.values) {
+        final slotId = data['slotId'] as String?;
+
+        if (slotId == null) continue;
+
+        final seats = List<int>.from(data['seatNumbers'] ?? []);
+
+        bySlot.putIfAbsent(slotId, () => <int>{}).addAll(seats);
+      }
+
+      emit(state.copyWith(bookedBySlot: bySlot));
     });
   }
 
-  // ---------- Selecting ----------
+  void _listenToHolds(String slotId) {
+    _holdsSubscription?.cancel();
+    _holdsCache.clear();
+
+    _holdsSubscription = _heldSeatsRef(slotId).snapshots().listen(
+      (snapshot) {
+        for (final change in snapshot.docChanges) {
+          final seatId = change.doc.id;
+
+          if (change.type == DocumentChangeType.removed) {
+            _holdsCache.remove(seatId);
+          } else {
+            _holdsCache[seatId] = SeatHold.fromDoc(change.doc);
+          }
+        }
+
+        emit(state.copyWith(heldSeats: _holdsCache.values.toList()));
+      },
+      onError: (error) {
+        emit(state.copyWith(errorMessage: error.toString()));
+      },
+    );
+  }
+
+  Future<void> _deleteExpiredHolds(String slotId) async { 
+    try {
+      final holdsSnapshot = await _heldSeatsRef(slotId)
+      .where('holdExpiresAt',isLessThanOrEqualTo: Timestamp.now())
+      .get();
+
+      for (final holdDoc in holdsSnapshot.docs) {
+        await holdDoc.reference.delete();
+      }
+    } catch (e) {}
+  }
+
+  void _startExpiryTimer() {
+    _expiryTimer = Timer.periodic(const Duration(seconds: 10), (_) {
+      if (!isClosed) {
+        emit(state.copyWith(tick: state.tick + 1));
+
+        final slotId = state.selectedSlotId;
+        if (slotId != null) {
+          _deleteExpiredHolds(slotId);
+        }
+      }
+    });
+  }
+
 
   Future<void> selectSlot(String slotId) async {
     final previous = state.selectedSlotId;
     if (previous == slotId) return;
     if (previous != null) await _releaseMyHolds(previous);
-    emit(state.copyWith(selectedSlotId: slotId, clearMessages: true));
+    emit(state.copyWith(selectedSlotId: slotId, heldSeats: const [], clearMessages: true));
+    _listenToHolds(slotId);
   }
 
-  /// Tap on a seat: hold it for me, or release it if I already hold it.
   Future<void> toggleSeat(int seat) async {
     final slotId = state.selectedSlotId;
-    final uid = state.userId;
+    final uid = _auth.currentUser?.uid;
     if (slotId == null || uid == null) return;
 
     emit(state.copyWith(clearMessages: true));
+
     try {
       await _firestore.runTransaction((tx) async {
         final ref = _slotRef(slotId);
@@ -124,23 +211,35 @@ class SeatSelectionCubit extends Cubit<SeatSelectionState> {
         final data = snap.data();
         final now = DateTime.now();
         final booked = List<int>.from(data?['bookedSeats'] ?? []);
-        // drop expired holds while we are here
-        final holds = _readHolds(data).where((h) => h.isActive(now)).toList();
+
+        final holdRef = _heldSeatsRef(slotId).doc(seat.toString());
+        final holdSnap = await tx.get(holdRef);
 
         if (booked.contains(seat)) {
           throw SeatUnavailableException('Seat $seat is already booked.');
         }
-        final i = holds.indexWhere((h) => h.seatNumber == seat);
-        if (i != -1) {
-          if (holds[i].heldBy != uid) {
-            throw SeatUnavailableException(
-                'Seat $seat is being held by another customer.');
+        if (holdSnap.exists) {
+          final holdData = holdSnap.data()!;
+          final expiry = (holdData['holdExpiresAt'] as Timestamp).toDate();
+
+          if (expiry.isAfter(now)) {
+            if (holdData['heldBy'] != uid) {
+              throw SeatUnavailableException(
+                'Seat $seat is being held by another customer.',
+              );
+            }
+
+            tx.delete(holdRef);
+            return;
           }
-          holds.removeAt(i); // release my own hold
-        } else {
-          holds.add(SeatHold(seat, uid, now.add(SeatConfig.holdDuration)));
         }
-        tx.update(ref, {'heldSeats': _writeHolds(holds)});
+
+        tx.set(holdRef, {
+          'heldBy': uid,
+          'holdExpiresAt': Timestamp.fromDate(
+            now.add(SeatConfig.holdDuration),
+          ),
+        });
       });
     } on SeatUnavailableException catch (e) {
       emit(state.copyWith(errorMessage: e.message));
@@ -149,76 +248,20 @@ class SeatSelectionCubit extends Cubit<SeatSelectionState> {
     }
   }
 
-  // ---------- Confirming ----------
 
-  /// Turns my held seats into booked seats and creates the booking document.
-  /// (Coordinate with the booking member: keep only ONE copy of this method.)
-  Future<void> confirmBooking() async {
-    final slotId = state.selectedSlotId;
-    final uid = state.userId;
-    final seats = state.mySeats.toList()..sort();
-    if (slotId == null || uid == null || seats.isEmpty) return;
-
-    emit(state.copyWith(isSubmitting: true, clearMessages: true));
-    try {
-      await _firestore.runTransaction((tx) async {
-        final ref = _slotRef(slotId);
-        final snap = await tx.get(ref);
-        final data = snap.data();
-        final now = DateTime.now();
-        final booked = List<int>.from(data?['bookedSeats'] ?? []);
-        final holds = _readHolds(data);
-
-        final myActive = holds
-            .where((h) => h.heldBy == uid && h.isActive(now))
-            .map((h) => h.seatNumber)
-            .toSet();
-
-        for (final s in seats) {
-          if (!myActive.contains(s) || booked.contains(s)) {
-            throw SeatUnavailableException(
-                'Your hold on seat $s expired. Please select again.');
-          }
-        }
-        tx.update(ref, {
-          'bookedSeats': [...booked, ...seats],
-          'heldSeats': _writeHolds(
-              holds.where((h) => !seats.contains(h.seatNumber)).toList()),
-        });
-        tx.set(_firestore.collection('bookings').doc(), {
-          'userId': uid,
-          'showId': showId,
-          'slotId': slotId,
-          'seatNumbers': seats,
-          'bookingDate': FieldValue.serverTimestamp(),
-        });
-      });
-      emit(state.copyWith(
-          isSubmitting: false, successMessage: 'Booking confirmed!'));
-    } on SeatUnavailableException catch (e) {
-      emit(state.copyWith(isSubmitting: false, errorMessage: e.message));
-    } catch (e) {
-      emit(state.copyWith(isSubmitting: false, errorMessage: e.toString()));
-    }
-  }
-
-  // ---------- Releasing ----------
-
-  /// Release every hold I own in a slot (changing slot / leaving the screen).
   Future<void> _releaseMyHolds(String slotId) async {
-    final uid = state.userId;
-    if (uid == null) return;
     try {
-      await _firestore.runTransaction((tx) async {
-        final ref = _slotRef(slotId);
-        final snap = await tx.get(ref);
-        final holds =
-        _readHolds(snap.data()).where((h) => h.heldBy != uid).toList();
-        tx.update(ref, {'heldSeats': _writeHolds(holds)});
-      });
-    } catch (_) {
-      // Holds expire by themselves, so a failed release is not critical.
-    }
+      final uid = state.userId;
+      if (uid == null) return;
+
+      final holdsSnapshot = await _heldSeatsRef(slotId)
+      .where('heldBy', isEqualTo: uid)
+      .get();
+
+      for (final holdDoc in holdsSnapshot.docs) {
+        await holdDoc.reference.delete();
+      }
+    } catch (_) {}
   }
 
   @override
@@ -226,7 +269,9 @@ class SeatSelectionCubit extends Cubit<SeatSelectionState> {
     final slotId = state.selectedSlotId;
     if (slotId != null) _releaseMyHolds(slotId);
     _slotsSubscription?.cancel();
+    _bookingsSubscription?.cancel();
     _expiryTimer?.cancel();
+    _holdsSubscription?.cancel();
     return super.close();
   }
 }

@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../../models/booking.dart';
+import '../../models/time_slot.dart';
 import 'booking_state.dart';
 
 class BookingCubit extends Cubit<BookingState> {
@@ -16,7 +17,9 @@ class BookingCubit extends Cubit<BookingState> {
     required String showId,
     required String slotId,
     required int seatNumber,
-  }) async {
+  })async {
+    emit(state.copyWith(resetErrorMessage: true,));
+
     final slotRef = _firestore
         .collection('shows')
         .doc(showId)
@@ -87,6 +90,8 @@ class BookingCubit extends Cubit<BookingState> {
     required String slotId,
     required int seatNumber,
   }) async {
+    emit(state.copyWith(resetErrorMessage: true,));
+
     final holdRef = _firestore
         .collection('shows')
         .doc(showId)
@@ -126,6 +131,8 @@ class BookingCubit extends Cubit<BookingState> {
     required String showId,
     required String slotId,
   }) async {
+    emit(state.copyWith(resetErrorMessage: true,));
+
     final heldSeatsRef = _firestore
         .collection('shows')
         .doc(showId)
@@ -134,12 +141,12 @@ class BookingCubit extends Cubit<BookingState> {
         .collection('heldSeats');
 
     try {
-      final holdsSnapshot = await heldSeatsRef.get();
+      final holdsSnapshot = await heldSeatsRef
+      .where('heldBy', isEqualTo: userId)
+      .get();
 
       for (final holdDoc in holdsSnapshot.docs) {
-        if (holdDoc.data()['heldBy'] == userId) {
-          await holdDoc.reference.delete();
-        }
+        await holdDoc.reference.delete();
       }
 
     } catch (error) {
@@ -149,106 +156,134 @@ class BookingCubit extends Cubit<BookingState> {
     }
   }
 
-
+ 
   Future<void> confirmBooking({
     required String userId,
     required String showId,
     required String slotId,
     required List<int> seatNumbers,
+    required List<TimeSlotModel> cachedSlots,
   }) async {
     emit(state.copyWith(
       isSubmitting: true,
       isBookingSuccessful: false,
+      resetErrorMessage: true,
     ));
 
-    final slotRef = _firestore
-        .collection('shows')
-        .doc(showId)
-        .collection('timeSlots')
-        .doc(slotId);
+    final showRef = _firestore.collection('shows').doc(showId);
+    final slotRef = showRef.collection('timeSlots').doc(slotId);
 
     final heldSeatsRef = slotRef.collection('heldSeats');
     final bookingRef = _firestore.collection('bookings').doc();
+    final notificationRef = _firestore.collection('notifications').doc();
 
     try {
-      await _firestore.runTransaction((transaction) async {
-        final slotSnapshot = await transaction.get(slotRef);
+      final slotSnapshot = await slotRef.get();
 
-        if (!slotSnapshot.exists) {
-          throw Exception('Time slot not found.');
+      if (!slotSnapshot.exists) {
+        throw Exception('Time slot not found.');
+      }
+
+      final data = slotSnapshot.data()!;
+
+      final bookedSeats = List<int>.from(
+        data['bookedSeats'] ?? [],
+      );
+
+      final alreadyBooked = seatNumbers.any(
+        (seat) => bookedSeats.contains(seat),
+      );
+
+      if (alreadyBooked) {
+        throw Exception('One or more selected seats are already booked.');
+      }
+
+      final now = DateTime.now();
+
+      for (final seat in seatNumbers) {
+        final holdRef = heldSeatsRef.doc(seat.toString());
+        final holdSnapshot = await holdRef.get();
+
+        if (!holdSnapshot.exists) {
+          throw Exception('Your hold for seat $seat no longer exists.');
         }
 
-        final data = slotSnapshot.data()!;
+        final holdData = holdSnapshot.data()!;
 
-        final bookedSeats = List<int>.from(
-          data['bookedSeats'],
-        );
-
-        final alreadyBooked = seatNumbers.any(
-          (seat) => bookedSeats.contains(seat),
-        );
-
-        if (alreadyBooked) {
-          throw Exception('One or more selected seats are already booked.');
+        if (holdData['heldBy'] != userId) {
+          throw Exception('You do not hold seat $seat.');
         }
 
-        final now = DateTime.now();
+        final holdExpiry =
+            (holdData['holdExpiresAt'] as Timestamp).toDate();
 
-        for (final seat in seatNumbers) {
-          final holdRef = heldSeatsRef.doc(seat.toString());
-          final holdSnapshot = await transaction.get(holdRef);
-
-          if (!holdSnapshot.exists) {
-            throw Exception('Your hold for seat $seat no longer exists.');
-          }
-
-          final holdData = holdSnapshot.data()!;
-
-          if (holdData['heldBy'] != userId) {
-            throw Exception('You do not hold seat $seat.');
-          }
-
-          final holdExpiry =
-              (holdData['holdExpiresAt'] as Timestamp).toDate();
-
-          if (!holdExpiry.isAfter(now)) {
-            throw Exception('Your hold for seat $seat has expired.');
-          }
+        if (!holdExpiry.isAfter(now)) {
+          throw Exception('Your hold for seat $seat has expired.');
         }
+      }
 
-        final booking = Booking(
-          id: bookingRef.id,
-          userId: userId,
-          showId: showId,
-          slotId: slotId,
-          seatNumbers: seatNumbers,
-          bookingDate: DateTime.now(),
-        );
+      final showSnapshot = await showRef.get();
 
-        bookedSeats.addAll(seatNumbers);
+      if (!showSnapshot.exists) {
+        throw Exception('Show not found,');
+      }
 
-        transaction.set(bookingRef, {
-          'userId': booking.userId,
-          'showId': booking.showId,
-          'slotId': booking.slotId,
-          'seatNumbers': booking.seatNumbers,
-          'bookingDate': Timestamp.fromDate(booking.bookingDate),
-        });
+      final showTitle = showSnapshot.data()?['title'] as String? ?? 'Unknown Show';
+      
+      int totalBookedSeats = 0;
 
-        transaction.update(slotRef, {
-          'bookedSeats': bookedSeats,
-        });
+      for (final slot in cachedSlots) {
+        totalBookedSeats += slot.bookedSeats.length;
+      }
 
-        for (final seat in seatNumbers) {
-          transaction.delete(
-            heldSeatsRef.doc(seat.toString()),
-          );
-        }
+      totalBookedSeats += seatNumbers.length;
+
+      bookedSeats.addAll(seatNumbers);
+
+      final booking = Booking(
+        id: bookingRef.id,
+        userId: userId,
+        showId: showId,
+        slotId: slotId,
+        seatNumbers: seatNumbers,
+        bookingDate: now,
+      );
+
+      final batch = _firestore.batch();
+
+      batch.set(bookingRef, {
+        'userId': booking.userId,
+        'showId': booking.showId,
+        'slotId': booking.slotId,
+        'seatNumbers': booking.seatNumbers,
+        'bookingDate': Timestamp.fromDate(booking.bookingDate),
       });
+
+      batch.update(slotRef, {
+        'bookedSeats': bookedSeats,
+      });
+
+      for (final seat in seatNumbers) {
+        batch.delete(heldSeatsRef.doc(seat.toString()));
+      }
+
+      batch.set(notificationRef, {
+        'showId': showId,
+        'showTitle': showTitle,
+        'totalBookedSeats': totalBookedSeats,
+        'message':
+          '$totalBookedSeats seats booked for $showTitle',
+        'isRead': false,
+        'createdAt': FieldValue.serverTimestamp(),
+        'bookingId': bookingRef.id,
+      });
+
+      await batch.commit();
 
       emit(state.copyWith(
         isSubmitting: false,
         isBookingSuccessful: true,
+        resetErrorMessage: true,
       ));
 
     } catch (error) {
@@ -259,4 +294,9 @@ class BookingCubit extends Cubit<BookingState> {
       ));
     }
   }
+
+  void resetBooking() {
+    emit(BookingState.initial());
+  }
+  
 }

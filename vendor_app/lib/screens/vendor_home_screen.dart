@@ -7,6 +7,12 @@ import '../models/show_model.dart';
 import '../widgets/show_card.dart';
 import 'show_form_screen.dart';
 
+import 'vendor_bookings_screen.dart';
+
+import '../cubits/notifications/notifications_cubit.dart';
+import '../cubits/notifications/notifications_state.dart';
+import 'vendor_notifications_screen.dart';
+
 /// Main vendor screen displaying all shows and providing add/edit/delete actions.
 class VendorHomeScreen extends StatelessWidget {
   const VendorHomeScreen({super.key});
@@ -53,6 +59,79 @@ class VendorHomeScreen extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Vendor Shows'),
+        actions: [
+          Padding(
+            padding: const EdgeInsets.only(right: 16),
+            child: Row(
+              children: [
+                BlocBuilder<NotificationsCubit, NotificationsState>(
+                  builder: (context, state) {
+                    return IconButton(
+                      tooltip: 'Notifications',
+                      onPressed: () {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (context) =>
+                              const VendorNotificationsScreen(),
+                          ),
+                        );
+                      },
+                      icon: Stack(
+                        clipBehavior: Clip.none,
+                        children: [
+                          const Icon(Icons.notifications_outlined, size: 28),
+                          if (state.unreadCount > 0)
+                            Positioned(
+                              right: -7,
+                              top: -7,
+                              child: Container(
+                                padding: const EdgeInsets.all(4),
+                                constraints: const BoxConstraints(
+                                  minWidth: 18,
+                                  minHeight: 18,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: Colors.red,
+                                  borderRadius: BorderRadius.circular(20),
+                                ),
+                                child: Text(
+                                  state.unreadCount > 99
+                                    ? '99+'
+                                    : '${state.unreadCount}',
+                                  textAlign: TextAlign.center,
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                    );
+                  },
+                ),
+
+                const SizedBox(width: 8),
+
+                FilledButton.icon(
+                  onPressed: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (context) => const VendorBookingsScreen(),
+                      ),
+                    );
+                  },
+                  icon: const Icon(Icons.event_seat_rounded),
+                  label: const Text('Bookings'),
+                ),
+              ],
+            ),
+          ),
+        ],
       ),
       body: BlocConsumer<ShowsCubit, ShowsState>(
         listenWhen: (previous, current) =>
